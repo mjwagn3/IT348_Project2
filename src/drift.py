@@ -269,9 +269,13 @@ def ks_drift(
         ``ks_statistic`` (descending).
 
     Raises:
-        ValueError: if either list of years is empty or has no rows, or the
-            frame has no (or forbidden) feature columns.
+        ValueError: if either list of years is empty, has duplicate years or
+            has no rows, or the frame has no (or forbidden) feature columns.
     """
+    # Reject empty or duplicated year lists (review R4) instead of silently
+    # de-duplicating them.
+    years_a = _checked_years(years_a, "years_a")
+    years_b = _checked_years(years_b, "years_b")
     _check_max_rows(max_rows_per_year)
     features = _checked_features(df)
     a = _year_rows(df, years_a, features, max_rows_per_year)
