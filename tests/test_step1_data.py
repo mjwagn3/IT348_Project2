@@ -429,3 +429,251 @@ def test_real_summary_matches_agents_md(real_df):
         assert s.loc[year, "n_benign"] == per_file
         assert s.loc[year, "n_malware"] == per_file
         assert s.loc[year, "n_features"] == EXPECTED_N_FEATURES
+
+
+# ===========================================================================
+# Re-test after fixes R1-R3 (2026-10-28)
+# ===========================================================================
+from src.data_loading import validate_dataset  # noqa: E402  (R1, added after the fix)
+from src.main import main  # noqa: E402
+
+CLASS_NAMES = {0: "benign", 1: "malware"}
+
+
+def make_valid_combined_frame(feature_dtype=np.uint8) -> pd.DataFrame:
+    """Build an in-memory frame shaped like the real combined dataset.
+
+    16 files (2014-2021, one benign + one malware each), the verified row
+    counts from AGENTS.md (99,000 rows) and 1,848 all-zero feature columns.
+    uint8 keeps it at about 180 MB; R1 does not include a dtype check.
+    """
+    years, labels, sources = [], [], []
+    for year in range(2014, 2022):
+        for label in (0, 1):
+            n = EXPECTED_ROWS_PER_FILE[year]
+            years.append(np.full(n, year, dtype=np.int64))
+            labels.append(np.full(n, label, dtype=np.int8))
+            sources.append(np.full(n, f"sampled_{year}_{CLASS_NAMES[label]}_api.csv",
+                                   dtype=object))
+    n_rows = sum(len(y) for y in years)
+    df = pd.DataFrame(np.zeros((n_rows, EXPECTED_N_FEATURES), dtype=feature_dtype),
+                      columns=[f"api_{i}" for i in range(EXPECTED_N_FEATURES)])
+    df["year"] = np.concatenate(years)
+    df["label"] = np.concatenate(labels)
+    df["source_file"] = np.concatenate(sources)
+    return df
+
+
+@pytest.fixture(scope="module")
+def valid_frame() -> pd.DataFrame:
+    """A valid synthetic combined frame, built once; tests must not mutate it."""
+    return make_valid_combined_frame()
+
+
+# ---------------------------------------------------------------------------
+# R1: validate_dataset (synthetic)
+# ---------------------------------------------------------------------------
+def test_validate_dataset_accepts_valid_frame(valid_frame):
+    assert len(valid_frame) == EXPECTED_TOTAL_ROWS
+    validate_dataset(valid_frame)  # must not raise
+
+
+def test_validate_dataset_does_not_modify_frame(valid_frame):
+    before_shape = valid_frame.shape
+    before_cols = list(valid_frame.columns)
+    validate_dataset(valid_frame)
+    assert valid_frame.shape == before_shape
+    assert list(valid_frame.columns) == before_cols
+
+
+@pytest.mark.parametrize("missing_year", [2014, 2021])
+def test_validate_dataset_missing_year_raises(valid_frame, missing_year):
+    df = valid_frame[valid_frame["year"] != missing_year]
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+@pytest.mark.parametrize("extra_year", [1999, 2013, 2022])
+def test_validate_dataset_extra_year_raises(valid_frame, extra_year):
+    # Add a complete, balanced extra year (1,500 rows per file).
+    extra = valid_frame[valid_frame["year"] == 2021].copy()
+    extra["year"] = extra_year
+    extra["source_file"] = extra["source_file"].str.replace("2021", str(extra_year))
+    df = pd.concat([valid_frame, extra], ignore_index=True)
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+def test_validate_dataset_year_missing_malware_file_raises(valid_frame):
+    # 2019 keeps only its benign file (all other files are correct).
+    mask = ~((valid_frame["year"] == 2019) & (valid_frame["label"] == 1))
+    with pytest.raises(ValueError):
+        validate_dataset(valid_frame[mask])
+
+
+def test_validate_dataset_year_missing_benign_file_raises(valid_frame):
+    mask = ~((valid_frame["year"] == 2016) & (valid_frame["label"] == 0))
+    with pytest.raises(ValueError):
+        validate_dataset(valid_frame[mask])
+
+
+def test_validate_dataset_year_with_two_benign_files_raises(valid_frame):
+    # 2020 has two benign files and no malware file (row counts unchanged).
+    df = valid_frame.copy()
+    mal_2020 = (df["year"] == 2020) & (df["label"] == 1)
+    df.loc[mal_2020, "label"] = np.int8(0)
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+def test_validate_dataset_year_with_third_file_raises(valid_frame):
+    # A third, correctly sized file for 2019 (a second malware file).
+    extra = valid_frame[(valid_frame["year"] == 2019) & (valid_frame["label"] == 1)].copy()
+    extra["source_file"] = "sampled_2019_malware_api_copy.csv"
+    df = pd.concat([valid_frame, extra], ignore_index=True)
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+@pytest.mark.parametrize("year,label", [(2015, 0), (2018, 1), (2021, 0)])
+def test_validate_dataset_file_one_row_short_raises(valid_frame, year, label):
+    idx = valid_frame.index[(valid_frame["year"] == year)
+                            & (valid_frame["label"] == label)][0]
+    with pytest.raises(ValueError):
+        validate_dataset(valid_frame.drop(index=idx))
+
+
+def test_validate_dataset_file_one_row_extra_raises(valid_frame):
+    # One duplicated row in the 2017 malware file (9,001 rows).
+    row = valid_frame[(valid_frame["year"] == 2017) & (valid_frame["label"] == 1)].iloc[[0]]
+    df = pd.concat([valid_frame, row], ignore_index=True)
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+def test_validate_dataset_assignment_row_counts_raise(valid_frame):
+    # 1,500 rows in every file (as ASSIGNMENT.md says) must NOT pass:
+    # 2014-2018 must have 9,000 rows per file (AGENTS.md).
+    parts = [g.iloc[:1500] for _, g in valid_frame.groupby("source_file", sort=False)]
+    df = pd.concat(parts, ignore_index=True)
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+def test_validate_dataset_one_feature_missing_raises(valid_frame):
+    df = valid_frame.drop(columns=["api_0"])
+    assert len(get_feature_columns(df)) == EXPECTED_N_FEATURES - 1
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+def test_validate_dataset_one_feature_extra_raises(valid_frame):
+    df = valid_frame.copy()
+    df["api_extra"] = np.uint8(0)
+    assert len(get_feature_columns(df)) == EXPECTED_N_FEATURES + 1
+    with pytest.raises(ValueError):
+        validate_dataset(df)
+
+
+def test_validate_dataset_small_loaded_frame_raises(tmp_path):
+    # A tiny loaded dataset (2 years, 3 rows per file, 3 features) is invalid.
+    for year in (2014, 2015):
+        for cls in ("benign", "malware"):
+            make_api_file(tmp_path, year, cls, n_rows=3)
+    with pytest.raises(ValueError):
+        validate_dataset(load_dataset(tmp_path))
+
+
+def test_main_rejects_incomplete_dataset(tmp_path):
+    # main must validate: a well-formed but incomplete dataset is rejected.
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    for year in (2014, 2015):
+        for cls in ("benign", "malware"):
+            make_api_file(data_dir, year, cls, n_rows=2)
+    with pytest.raises(ValueError):
+        main(data_dir=data_dir, results_dir=tmp_path / "results")
+
+
+def test_main_calls_validate_dataset_spy(tmp_path, monkeypatch):
+    # Spy on validate_dataset under whichever name main uses.
+    import src.data_loading as dl
+    import src.main as main_mod
+
+    calls = []
+
+    def spy(df):
+        calls.append(df.shape)
+        raise RuntimeError("validate_dataset was called")
+
+    monkeypatch.setattr(dl, "validate_dataset", spy)
+    if hasattr(main_mod, "validate_dataset"):
+        monkeypatch.setattr(main_mod, "validate_dataset", spy)
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    make_api_file(data_dir, 2014, "benign", n_rows=2)
+    make_api_file(data_dir, 2014, "malware", n_rows=2)
+    with pytest.raises(RuntimeError, match="validate_dataset was called"):
+        main(data_dir=data_dir, results_dir=tmp_path / "results")
+    assert calls == [(4, 3 + 3)]  # the combined frame: 4 rows, 3 features + 3 meta
+
+
+# ---------------------------------------------------------------------------
+# R2: load_dataset rejects years outside 2014-2021
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("bad_year", [1999, 2013, 2022, 2030])
+def test_load_dataset_rejects_year_outside_range(tmp_path, bad_year):
+    make_api_file(tmp_path, 2014, "benign")
+    make_api_file(tmp_path, 2014, "malware")
+    make_api_file(tmp_path, bad_year, "benign")
+    with pytest.raises(ValueError):
+        load_dataset(tmp_path)
+
+
+def test_load_dataset_rejects_only_out_of_range_file(tmp_path):
+    # Only a 1999 file exists; its name is valid, so the year is the problem.
+    path = make_api_file(tmp_path, 1999, "benign")
+    assert parse_file_name(path) == (1999, 0)
+    with pytest.raises(ValueError):
+        load_dataset(tmp_path)
+
+
+@pytest.mark.parametrize("year", [2014, 2021])
+def test_load_dataset_accepts_boundary_years(tmp_path, year):
+    make_api_file(tmp_path, year, "benign")
+    make_api_file(tmp_path, year, "malware")
+    df = load_dataset(tmp_path)
+    assert set(df["year"]) == {year}
+
+
+# ---------------------------------------------------------------------------
+# R3: get_feature_columns never returns apkname
+# ---------------------------------------------------------------------------
+def test_get_feature_columns_excludes_apkname_first():
+    df = pd.DataFrame({"apkname": ["a"], "f_a": [1], "f_b": [2],
+                       "label": [0], "year": [2014], "source_file": ["x.csv"]})
+    assert get_feature_columns(df) == ["f_a", "f_b"]
+
+
+def test_get_feature_columns_excludes_apkname_any_position():
+    df = pd.DataFrame({"f_a": [1], "apkname": ["a"], "year": [2014], "f_b": [2]})
+    assert get_feature_columns(df) == ["f_a", "f_b"]
+
+
+def test_get_feature_columns_raw_frame_without_metadata():
+    raw = pd.DataFrame({"apkname": ["a", "b"], "f_a": [1, 2], "f_b": [3, 4]})
+    assert get_feature_columns(raw) == ["f_a", "f_b"]
+
+
+def test_get_feature_columns_keeps_order_of_other_columns():
+    cols = ["z_api", "apkname", "a_api", "label", "m_api", "source_file"]
+    df = pd.DataFrame([[1, "x", 2, 0, 3, "f.csv"]], columns=cols)
+    assert get_feature_columns(df) == ["z_api", "a_api", "m_api"]
+
+
+# ---------------------------------------------------------------------------
+# R1 on real data
+# ---------------------------------------------------------------------------
+@requires_real_data
+def test_real_validate_dataset_accepts_real_data(real_df):
+    validate_dataset(real_df)  # must not raise
