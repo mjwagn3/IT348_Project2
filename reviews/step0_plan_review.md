@@ -38,3 +38,27 @@
 _Filled in by the project lead, not the reviewer._
 | ID | Source | Decision | Reason |
 |----|--------|----------|--------|
+| R1 | Review (step0_plan_review) | Accepted | Checked against ASSIGNMENT.md: the plan's steps are load/labels/validation/split/preprocess/train/evaluate, not the assignment's Steps 1–7. Every per-step docs/, reviews/ and tests/ file would describe the wrong work. |
+| R2 | Review | Accepted | The assignment's Step 2 and docs/step2_drift_analysis.md require a drift measurement (e.g. KS test). Add scipy. |
+| R3 | Review | Accepted | The assignment's Step 7 requires retraining or incremental learning compared with a never-updated model. The plan had no such step. |
+| R4 | Review | Accepted | This is a real leakage risk: with partial_fit or retraining on years ≤ Y, the model would be scored on data it trained on. AGENTS.md already states the rule, so the plan needs a code guard and a test for it. |
+| R5 | Review | Accepted | The assignment says accuracy is the primary metric. I checked that every year has equal benign and malware rows, so the plan's reason for using F1 (imbalance) does not apply. P/R/F1 are kept as extra metrics. |
+| R6 | Review | Accepted | AGENTS.md wins over PLAN.md. Training on 2014–2016 and testing each of 2017–2021 separately gives the per-year results that Step 6 requires. |
+| R7 | Review | Accepted | I verified the real facts with pandas: input_data/, sampled_<year>_<class>_api.csv, 9,000 rows per file for 2014–2018, 1,500 for 2019–2021, 1,849 columns. |
+| R8 | Review | Accepted | "At least two classifiers" means two real models. A DummyClassifier may stay as an extra baseline, but both real models must be trained and reported. |
+| R9 | Review | Accepted | The docs/ reports, tests/stepN_test_log.md and transcripts/ are required deliverables. |
+| R10 | Review | Accepted | One cycle per step, so each step has its own required review and test log. Steps can still be grouped later if they are small, but the file names stay one per step. |
+| R11 | Review | Accepted | The TODOs and open questions are now answered in AGENTS.md and ASSIGNMENT.md. |
+| R12 | Review | Accepted | AGENTS.md says Python 3.12, which is the installed version. |
+| R13 | Review | Accepted | The full data is about 99k rows × 1,848 features, roughly 1.5 GB as int64. Loading as int32 halves this. |
+| R14 | Review | Accepted | If drift statistics that include test years were used to pick features, information from the test years would leak in. Drift is for analysis only. |
+| R15 | Review | Accepted | The counts are now verified, so the real-data tests should be required. They can be skipped only when input_data/ is missing. |
+| R16 | Review | Accepted | A cheap check that the dropped column is named apkname protects against dropping a feature by mistake. |
+| R17 | Review | Accepted | I verified that all features are integer counts with no missing values, so the imputer, one-hot encoding and missing-column rule add complexity for nothing. Scaling stays, as Step 3 requires. |
+| R18 | Review | **Rejected** | The reviewer is correct that class_weight="balanced" has no effect on balanced data, but it is harmless. It also keeps the models correct if a retraining window in Step 7 ends up imbalanced. This is not worth a change. |
+| R19 | Review | Accepted | The assignment requires role-prefixed commits and committing the revised plan before Step 1. |
+| R20 | Review | Accepted | The overview should state the real goal: malware detection, drift and a sustainable approach. |
+| P1 | Preliminary review (step0_prelim_review_*, R2) | Accepted | The label could leak through differences between files, since each file holds one class. Check that the columns are identical for every file, not only every year. I verified they are identical today; the check keeps it that way. |
+| P2 | Preliminary review (step0_prelim_review_agents_md, R6) | Accepted | There is a circular import between models and evaluation. Move the metric code to src/metrics.py. |
+| P3 | Preliminary reviews (R7 in both) | Accepted | Default arguments like `= DATA_DIR` are fixed when the module is imported, so tests could not swap the paths. Pass paths as arguments. |
+| P4 | Preliminary reviews (R1 in both) | **Rejected** | "Stop if the labels, positive class or years are not set" is no longer needed: AGENTS.md now fixes the labels (benign = 0, malware = 1) and the years, and the file-name regex accepts only benign or malware. |
