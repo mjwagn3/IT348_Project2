@@ -1,40 +1,46 @@
-# IT348 Project 2
+# IT348 Project 2: Malware Classification with Data Drift
 
-Project context (dataset, goal, label encoding, conventions, how to run): see [`AGENTS.md`](AGENTS.md). The project steps are in [`PLAN.md`](PLAN.md).
+This project classifies Android apps as malware or goodware, measures data drift across 2014–2021, and compares a sustainable (retrained or incremental) model with one that is never updated. It is built with agentic AI coding using three separate agents.
+
+- Project context: dataset, goal, label encoding, conventions and how to run. See [`AGENTS.md`](AGENTS.md); `CLAUDE.md` imports it.
+- Assignment: [`ASSIGNMENT.md`](ASSIGNMENT.md)
+- Plan: [`PLAN.md`](PLAN.md)
 
 ## Agent roles
 
-This project uses three separate agents. Each one runs as its own Claude Code subagent session with a **fresh context**. A subagent starts empty, gets only its definition file plus the task prompt, and is never a fork of another conversation. The reviewer and tester never see the builder's conversation. All three agents read `AGENTS.md`.
+| Role     | Tool        | Model                               | Definition                   | Sees                                                                  | Writes                                       |
+|----------|-------------|-------------------------------------|------------------------------|-----------------------------------------------------------------------|----------------------------------------------|
+| Builder  | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/builder.md`  | Whole repository                                                      | All code in `src/`, `PLAN.md`, `docs/stepN_*.md` |
+| Reviewer | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/reviewer.md` | Step 0: `ASSIGNMENT.md`, `AGENTS.md`, `PLAN.md`. Steps 1–7: `AGENTS.md`, `PLAN.md`, `reviews/stepN.diff`. Read and Write tools only. | `reviews/step0_plan_review.md`, `reviews/stepN_review.md` |
+| Tester   | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/tester.md`   | `ASSIGNMENT.md`, `AGENTS.md`, `PLAN.md` (+ `src/` signatures only)     | `tests/test_*.py`, `tests/stepN_test_log.md` |
 
-| Role     | Tool        | Model                               | Definition                   | Sees                                                        | Writes                                   |
-|----------|-------------|-------------------------------------|------------------------------|-------------------------------------------------------------|------------------------------------------|
-| Builder  | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/builder.md`  | Whole repo                                                  | All project code (`src/`, etc.)          |
-| Reviewer | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/reviewer.md` | `AGENTS.md`, `PLAN.md`, `reviews/stepN.diff` only (Read/Write tools only) | `reviews/stepN_review.md`                |
-| Tester   | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/tester.md`   | `ASSIGNMENT.md`, `AGENTS.md`, `PLAN.md` (+ `src/` signatures only) | `tests/`, `tests/output/stepN_*.txt`     |
+Each agent runs as its own Claude Code subagent session with a **fresh context**. A session starts empty and gets only its role file and the task prompt. It is never a fork of another conversation, so the reviewer and tester never see the builder's conversation. The project lead (the student) runs the sessions, decides on every review comment and failed test, verifies the results, and makes the commits.
 
-## Workflow: build → review → test → decide → fix (for each of Steps 1–7)
+## Workflow (each of Steps 1–7; small steps may be grouped)
 
-Small steps may be grouped into one cycle.
-
-1. **Build:** Start a fresh `builder` session to do step N. Commit the result.
-2. **Review:** Run `git diff <commit before step N> HEAD > reviews/stepN.diff`. Then start a fresh `reviewer` session for step N. It writes `reviews/stepN_review.md`.
-3. **Test:** Start a fresh `tester` session for step N. It writes the tests, runs them and saves `tests/output/stepN_test_output.txt`.
-4. **Decide:** For **every** review comment and **every** failed test, the project lead fills in the **Decision log** at the end of `reviews/stepN_review.md`: accepted or rejected, and why. Reviewers can be wrong, so each comment is checked against the code and `AGENTS.md` before it is accepted.
+1. **Build:** a fresh builder session does step N and writes its `docs/` report. Commit as `[builder] ...`.
+2. **Review:** run `git diff <commit before step N> HEAD -- src/ > reviews/stepN.diff`. A fresh reviewer session writes `reviews/stepN_review.md`. Commit as `[reviewer] Step N review`.
+3. **Test:** a fresh tester session writes the tests, runs them and writes `tests/stepN_test_log.md`. Commit as `[tester] ...`.
+4. **Decide:** the lead fills in the **Decision log** at the end of `reviews/stepN_review.md`. It records every review comment and every failed test as accepted or rejected, with the reason. Reviewers can be wrong, so each comment is checked against the code and `AGENTS.md` first. Commit as `[lead] Step N decision log`.
    ```markdown
    | ID | Source | Decision | Reason |
    |----|--------|----------|--------|
    | R1 | Review | Accepted | Scaler was fit on all years, which leaks test data. |
-   | R2 | Review | Rejected | Reviewer assumed column 0 is a feature; AGENTS.md says it is an ID. |
+   | R2 | Review | Rejected | apkname is an identifier; AGENTS.md says it is dropped. |
    | T3 | Test: test_rows_2021 | Accepted | Row count wrong because the header was read as data. |
    ```
-5. **Fix:** Send only the **accepted** comments and failing tests to a `builder` session to fix. Commit.
-6. **Re-test:** Re-run the tests and save the output to `tests/output/stepN_rerun_test_output.txt`. Repeat steps 5–6 until they pass, or until any remaining failures are recorded as rejected in the decision log.
+5. **Fix:** send only the **accepted** items to a builder session. Commit as `[builder] Fix step N review/test findings`.
+6. **Re-test:** the tester re-runs the tests and appends the new run to `tests/stepN_test_log.md`, keeping the earlier failed runs. Commit as `[tester] ...`.
 
-### Hand-written code
-The builder writes and edits all project code. Any code written or edited by hand is noted in the process reflection.
+Step 0 (the plan): the builder writes `PLAN.md`, a fresh reviewer writes `reviews/step0_plan_review.md`, the lead adds the decision log, and the builder revises `PLAN.md`. Both the original and the revised plan are committed before Step 1.
+
+**Transcripts:** every agent session is exported to `transcripts/NN_YYYY-MM-DD_<role>_stepN.md`, unedited except for removing secrets or personal information.
+
+**Hand-written code:** the builder writes and edits all project code. Anything written or edited by hand is noted in the process reflection.
 
 ## How to run
 ```bash
+# 1. Unzip input_data.zip into the project root so input_data/*.csv exists
 pip install -r requirements.txt
 python -m src.main
 python -m pytest tests/ -v
