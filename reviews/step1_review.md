@@ -23,3 +23,8 @@
 _Filled in by the project lead, not the reviewer._
 | ID | Source | Decision | Reason |
 |----|--------|----------|--------|
+| R1 | Review | Accepted | Verified: `EXPECTED_ROWS_PER_FILE`, `ALL_YEARS` and `N_FEATURES` are defined in src/config.py but never used. A missing or truncated file would go unnoticed, so `main` should validate the dataset against them. |
+| R2 | Review | Accepted | Cheap and related to R1. `load_dataset` should reject files for years outside `ALL_YEARS`; `parse_file_name` stays as the plan says. |
+| R3 | Review | Accepted | Verified: `get_feature_columns` excludes only META_COLUMNS. It is safe today, but leakage guard 5 says apkname must never be a feature, so exclude ID_COLUMN too (defense in depth). |
+| R4 | Review | **Rejected** | The ~1.5 GB peak is already documented in docs/step1_data_summary.md (Runtime and memory), and it comes from `pd.concat`, not `source_file`. A category dtype for ~99k short strings would save only a few MB, which is not worth a change. |
+| Tests | Tester (tests/step1_test_log.md) | No failures | The lead re-ran `python -m pytest tests/ -q`: 47 passed in 26.0 s, matching the tester's log. |
