@@ -1,8 +1,8 @@
 # IT348 Project 2: Plan (Steps 1–7)
 
-This plan is read by all three agents. The Builder implements it, the Reviewer checks diffs against it, and the Tester derives tests from it. It follows `CLAUDE.md`, which is the source of truth. **If `CLAUDE.md` and this plan disagree, `CLAUDE.md` wins** and this plan is updated.
+This plan is read by all three agents. The Builder implements it, the Reviewer checks diffs against it, and the Tester derives tests from it. It follows `AGENTS.md`, which is the source of truth. **If `AGENTS.md` and this plan disagree, `AGENTS.md` wins** and this plan is updated.
 
-`CLAUDE.md` still has TODO sections (data path, years, row/column counts, file-name pattern, label values, metrics, Python version, entry point). This plan does **not** invent those facts. Anything not yet known is either marked **Assumption Ax**, with an ID so it can be confirmed or replaced later, or listed under [Open questions](#open-questions). The code must read every such value from one place (`src/config.py`), so confirming an assumption means changing one constant, not the logic.
+`AGENTS.md` still has TODO sections (data path, years, row/column counts, file-name pattern, label values, metrics, Python version, entry point). This plan does **not** invent those facts. Anything not yet known is either marked **Assumption Ax**, with an ID so it can be confirmed or replaced later, or listed under [Open questions](#open-questions). The code must read every such value from one place (`src/config.py`), so confirming an assumption means changing one constant, not the logic.
 
 ---
 
@@ -18,7 +18,7 @@ The goal is a supervised classifier that is trained on some years of data and ev
 6. **Train** a baseline and at least one stronger model, with `RANDOM_STATE = 42`, and choose a model on the validation year(s).
 7. **Evaluate** the chosen model once on the test year(s), and write the metrics and a results report.
 
-The single entry point is `python -m src.main` (**Assumption A1**, which matches the example in `CLAUDE.md`). It runs Steps 1–7 in order.
+The single entry point is `python -m src.main` (**Assumption A1**, which matches the example in `AGENTS.md`). It runs Steps 1–7 in order.
 
 ### Assumptions used throughout
 
@@ -27,13 +27,13 @@ The single entry point is `python -m src.main` (**Assumption A1**, which matches
 | A1  | The entry point is `python -m src.main`. | All steps |
 | A2  | Python 3.10 or newer, so `list[str]` and `X \| None` type hints work. Dependencies: `pandas`, `numpy`, `scikit-learn`, `joblib`, `pytest`. | Step 1 |
 | A3  | Data files are CSVs with a header row, stored directly in `data/` (no subfolders), and found with the glob `*.csv`. | Step 1 |
-| A4  | The file name has the form `<year>_<label>.csv` (the example in `CLAUDE.md`). It is parsed with the regex `^(?P<year>\d{4})_(?P<label>[A-Za-z0-9-]+)\.csv$`. | Step 2 |
+| A4  | The file name has the form `<year>_<label>.csv` (the example in `AGENTS.md`). It is parsed with the regex `^(?P<year>\d{4})_(?P<label>[A-Za-z0-9-]+)\.csv$`. | Step 2 |
 | A5  | Every row in a file has the label from that file's name. A year may have one file per label value. | Steps 2, 3 |
-| A6  | The task is **binary** classification. The set of valid labels is `VALID_LABELS` in `config.py`, to be filled in from `CLAUDE.md`, and one label is the positive class (`POSITIVE_LABEL`). | Steps 2, 6, 7 |
+| A6  | The task is **binary** classification. The set of valid labels is `VALID_LABELS` in `config.py`, to be filled in from `AGENTS.md`, and one label is the positive class (`POSITIVE_LABEL`). | Steps 2, 6, 7 |
 | A7  | The first column is dropped **by position**, whatever its name. All other columns are candidate features. | Step 1 |
 | A8  | All years have the same feature columns, with the same names in the same order, after the first column is dropped. | Step 3 |
 | A9  | The year split is chronological: the most recent year is **test**, the year before it is **validation**, and all earlier years are **train**. See [Data split by year](#data-split-by-year). | Steps 4–7 |
-| A10 | Metrics (until `CLAUDE.md` says otherwise): accuracy, precision, recall and F1 for the positive class, macro-F1, ROC-AUC and the confusion matrix. **Primary metric:** F1 for the positive class, because the classes may be imbalanced. | Steps 6, 7 |
+| A10 | Metrics (until `AGENTS.md` says otherwise): accuracy, precision, recall and F1 for the positive class, macro-F1, ROC-AUC and the confusion matrix. **Primary metric:** F1 for the positive class, because the classes may be imbalanced. | Steps 6, 7 |
 | A11 | Outputs go to `results/` (metrics, report, saved model). This folder is created at runtime and is not committed. | Step 7 |
 
 ---
@@ -42,7 +42,7 @@ The single entry point is `python -m src.main` (**Assumption A1**, which matches
 
 ### Which years
 
-The concrete years are **unknown** (they are TODO in `CLAUDE.md`). Until they are filled in, the split follows **Assumption A9**:
+The concrete years are **unknown** (they are TODO in `AGENTS.md`). Until they are filled in, the split follows **Assumption A9**:
 
 | Split      | Years (Assumption A9)               | Purpose |
 |------------|-------------------------------------|---------|
@@ -50,14 +50,14 @@ The concrete years are **unknown** (they are TODO in `CLAUDE.md`). Until they ar
 | Validation | The second most recent year          | Choose the model and hyperparameters |
 | Test       | The most recent year                 | Final evaluation, used **once** |
 
-In `src/config.py` this is: `TRAIN_YEARS`, `VAL_YEARS` and `TEST_YEARS`, each a `tuple[int, ...] | None`. When they are `None`, `chronological_year_split(available_years)` applies rule A9. Once `CLAUDE.md` lists the years, they are written into these constants and the rule is no longer used. If there are fewer than 3 years in total, the validation set is empty and model selection falls back to the training years only (see Step 6). With fewer than 2 years the pipeline raises an error, because there is no held-out test year.
+In `src/config.py` this is: `TRAIN_YEARS`, `VAL_YEARS` and `TEST_YEARS`, each a `tuple[int, ...] | None`. When they are `None`, `chronological_year_split(available_years)` applies rule A9. Once `AGENTS.md` lists the years, they are written into these constants and the rule is no longer used. If there are fewer than 3 years in total, the validation set is empty and model selection falls back to the training years only (see Step 6). With fewer than 2 years the pipeline raises an error, because there is no held-out test year.
 
 ### Why by year and not random
 
 - **It matches how the model will be used:** a model is trained on the past and used on a future year it has never seen. A random split would mix rows from the test year into training, so the test score would measure how well the model interpolates within known years, not how well it generalizes to a new year.
 - **Rows within a year are not independent.** They share that year's conditions (economy, data-collection rules, distribution shift). A random split lets the model learn year-specific patterns that "leak" into the test rows from the same year, which inflates the score.
 - **Labels come from files, and the files are per year** (A4, A5). A random split would put rows from the same test-year file on both sides of the split.
-- The assignment requires that test-year data is never used in training (`CLAUDE.md`).
+- The assignment requires that test-year data is never used in training (`AGENTS.md`).
 
 ### Leakage guards (every one is required)
 
@@ -110,7 +110,7 @@ Shared column names (defined in `config.py`): `LABEL_COLUMN = "label"`, `YEAR_CO
   - `PROJECT_ROOT = Path(__file__).resolve().parent.parent`, `DATA_DIR = PROJECT_ROOT / "data"`, `RESULTS_DIR = PROJECT_ROOT / "results"`. No absolute paths.
   - `RANDOM_STATE = 42`.
   - `DATA_FILE_GLOB = "*.csv"` (A3).
-  - Placeholders that are filled in from `CLAUDE.md` later, each with a `# TODO: from CLAUDE.md` comment: `FILE_NAME_PATTERN` (A4), `VALID_LABELS: frozenset[str]`, `POSITIVE_LABEL: str | None`, `TRAIN_YEARS`, `VAL_YEARS`, `TEST_YEARS` (A9), `EXPECTED_SHAPES: dict[int, tuple[int, int]]` (year → (rows, columns after the drop)).
+  - Placeholders that are filled in from `AGENTS.md` later, each with a `# TODO: from AGENTS.md` comment: `FILE_NAME_PATTERN` (A4), `VALID_LABELS: frozenset[str]`, `POSITIVE_LABEL: str | None`, `TRAIN_YEARS`, `VAL_YEARS`, `TEST_YEARS` (A9), `EXPECTED_SHAPES: dict[int, tuple[int, int]]` (year → (rows, columns after the drop)).
   - `LABEL_COLUMN`, `YEAR_COLUMN`, `SOURCE_FILE_COLUMN`, `META_COLUMNS`.
 - `src/data_loading.py`:
   - `list_data_files(data_dir: Path = DATA_DIR) -> list[Path]`: the sorted list of files matching `DATA_FILE_GLOB`. Raises `FileNotFoundError` if the folder doesn't exist or has no matching files.
@@ -155,7 +155,7 @@ Shared column names (defined in `config.py`): `LABEL_COLUMN = "label"`, `YEAR_CO
 **Data split / leakage notes:** The year from the file name is the **only** source of the year used for splitting in Step 4. `label`, `year` and `source_file` are metadata. They are added as separate columns and are excluded from the features in Step 4 (guard 6). Because the label is constant within a file (A5), any column that identifies the file would give away the label. This is why `source_file` must never become a feature.
 
 **How it will be tested** (`tests/test_step2_labels.py`):
-- `parse_file_name("2019_bankrupt.csv")` returns `(2019, "bankrupt")`. The same holds for a full path (`data/2019_bankrupt.csv`) and for a `Path` object. (The example names come from `CLAUDE.md`. The tester sets `VALID_LABELS` for the test with `monkeypatch` if it's still empty.)
+- `parse_file_name("2019_bankrupt.csv")` returns `(2019, "bankrupt")`. The same holds for a full path (`data/2019_bankrupt.csv`) and for a `Path` object. (The example names come from `AGENTS.md`. The tester sets `VALID_LABELS` for the test with `monkeypatch` if it's still empty.)
 - Upper-case or padded labels are normalized.
 - Invalid names raise `ValueError`: no year (`bankrupt.csv`), a year that isn't 4 digits (`19_bankrupt.csv`), no label (`2019_.csv`), the wrong extension (`2019_bankrupt.txt`), an extra part (`2019_bankrupt_v2.csv`), and an unknown label when `VALID_LABELS` is set.
 - `attach_labels` adds the three columns with the correct constant values on every row, doesn't change the row count, doesn't change the feature columns, and raises an error if a column called `label` already exists.
@@ -167,7 +167,7 @@ Shared column names (defined in `config.py`): `LABEL_COLUMN = "label"`, `YEAR_CO
 
 ## Step 3: Data validation per year
 
-**Goal:** Check each year against the expectations in `CLAUDE.md` and produce a per-year summary, so that bad or inconsistent data is caught before modeling.
+**Goal:** Check each year against the expectations in `AGENTS.md` and produce a per-year summary, so that bad or inconsistent data is caught before modeling.
 
 **Approach** (`src/validation.py`):
 - `@dataclass ValidationResult`: `year: int`, `n_rows: int`, `n_columns: int` (feature columns, excluding `META_COLUMNS`), `missing_by_column: dict[str, int]`, `dtypes: dict[str, str]`, `class_counts: dict[str, int]`, `errors: list[str]`, `warnings: list[str]`, and a property `ok -> bool` (true when `errors` is empty).
@@ -182,7 +182,7 @@ Shared column names (defined in `config.py`): `LABEL_COLUMN = "label"`, `YEAR_CO
 - `validate_dataset(df: pd.DataFrame, expected_shapes: dict[int, tuple[int, int]] = EXPECTED_SHAPES, strict: bool = True) -> dict[int, ValidationResult]`: runs all of the checks above, logs a compact table (one line per year), and raises `DataValidationError` (a custom exception defined in this module) if `strict` and any year has errors.
 - `main.py` calls `validate_dataset` after loading.
 
-**Files created/changed:** `src/validation.py` (new), `src/main.py`, and `src/config.py` (`EXPECTED_SHAPES` is filled in once `CLAUDE.md` has the table).
+**Files created/changed:** `src/validation.py` (new), `src/main.py`, and `src/config.py` (`EXPECTED_SHAPES` is filled in once `AGENTS.md` has the table).
 
 **Data split / leakage notes:** Validation only **reads** the data. It changes no values and fits nothing. Statistics are computed **per year** and are only for reporting. No preprocessing choice in Step 5 may be based on test-year statistics from this step (guard 7). The duplicate check reports possible leakage through the data itself without changing the split.
 
@@ -194,9 +194,9 @@ Shared column names (defined in `config.py`): `LABEL_COLUMN = "label"`, `YEAR_CO
 - Two years with different column names or order make `check_column_consistency` return an error.
 - A numeric column stored as strings gets a dtype warning.
 - `find_cross_year_duplicates` counts a planted duplicate correctly.
-- **Real data** (skipped until `CLAUDE.md` has the table and `data/` exists): each year has exactly the rows and columns in the `CLAUDE.md` table.
+- **Real data** (skipped until `AGENTS.md` has the table and `data/` exists): each year has exactly the rows and columns in the `AGENTS.md` table.
 
-**Done when:** `python -m src.main` logs one validation line per year, fails clearly on shape or column-consistency errors, and the Step 3 tests pass. If the `CLAUDE.md` table is filled in, every real year matches it.
+**Done when:** `python -m src.main` logs one validation line per year, fails clearly on shape or column-consistency errors, and the Step 3 tests pass. If the `AGENTS.md` table is filled in, every real year matches it.
 
 ---
 
@@ -330,8 +330,8 @@ Shared column names (defined in `config.py`): `LABEL_COLUMN = "label"`, `YEAR_CO
 Each cycle follows `README.md`:
 
 1. **Build:** a fresh `builder` session does the step(s) in this plan and commits.
-2. **Review:** `git diff <commit before the step> HEAD > reviews/stepN.diff`, then a fresh `reviewer` session writes `reviews/stepN_review.md` (it reads only `CLAUDE.md`, `PLAN.md` and the diff, so everything the reviewer needs to judge must be in this plan).
-3. **Test:** a fresh `tester` session writes `tests/test_stepN_*.py` from `ASSIGNMENT.md`, `CLAUDE.md` and `PLAN.md` (it reads `src/` only for signatures, so the **function names and signatures in this plan are a contract**), runs them, and saves `tests/output/stepN_test_output.txt`.
+2. **Review:** `git diff <commit before the step> HEAD > reviews/stepN.diff`, then a fresh `reviewer` session writes `reviews/stepN_review.md` (it reads only `AGENTS.md`, `PLAN.md` and the diff, so everything the reviewer needs to judge must be in this plan).
+3. **Test:** a fresh `tester` session writes `tests/test_stepN_*.py` from `ASSIGNMENT.md`, `AGENTS.md` and `PLAN.md` (it reads `src/` only for signatures, so the **function names and signatures in this plan are a contract**), runs them, and saves `tests/output/stepN_test_output.txt`.
 4. **Decide:** the project lead records accepted or rejected, with a reason, for every review finding and every failing test in the Decision log of `reviews/stepN_review.md`.
 5. **Fix:** a `builder` session gets only the accepted items, fixes them and commits. The builder never edits `tests/`.
 6. **Re-test:** save to `tests/output/stepN_rerun_test_output.txt`. Repeat steps 5–6 until the tests pass or the remaining failures are logged as rejected.
@@ -343,7 +343,7 @@ If a signature has to change during building, the Builder notes this in the comm
 | Cycle | Steps | Why grouped / not grouped | File names (N) |
 |-------|-------|---------------------------|----------------|
 | A | 1 + 2 | Both small, and both about reading files. Labels can't be tested end to end without loading. | `step1_2.diff`, `step1_2_review.md`, `step1_2_test_output.txt` |
-| B | 3 | Separate: validation depends on the `CLAUDE.md` table and has its own failure modes. | `step3` |
+| B | 3 | Separate: validation depends on the `AGENTS.md` table and has its own failure modes. | `step3` |
 | C | 4 + 5 | Together they form the leakage boundary (year split + train-only fitting). Reviewing them in one diff makes it easier to check the guards end to end. | `step4_5` |
 | D | 6 | Separate: model choice and seeds need a focused review. | `step6` |
 | E | 7 | Separate: metric correctness and the end-to-end run. | `step7` |
@@ -354,11 +354,11 @@ The `stepA_B` naming for grouped cycles is a proposal (**Assumption A14**). The 
 
 ## Open questions
 
-These must be answered (preferably in `CLAUDE.md`) before or during the step named. Each answer replaces the matching assumption.
+These must be answered (preferably in `AGENTS.md`) before or during the step named. Each answer replaces the matching assumption.
 
 1. **Data location and format (Step 1, A3):** Is the path `data/`? Are the files CSV, with a header row? Are they in subfolders? Is the data committed or gitignored? What is the source, and what does one row represent?
 2. **Years (Steps 3–4, A9):** Which years exist? Which are train, validation and test? Is a validation year wanted at all, or should model selection use time-ordered folds within the training years?
-3. **Expected rows and columns per year (Step 3):** The `CLAUDE.md` table is TODO. Is the column count before or after dropping the ID column? (This plan assumes **after**, as the `CLAUDE.md` table header says.)
+3. **Expected rows and columns per year (Step 3):** The `AGENTS.md` table is TODO. Is the column count before or after dropping the ID column? (This plan assumes **after**, as the `AGENTS.md` table header says.)
 4. **File-name pattern (Step 2, A4):** What is the exact pattern? Is `<year>_<label>.csv` correct, or is it e.g. `<label>_<year>`, or does it have extra parts? Is the label case-sensitive?
 5. **Label values (Steps 2, 6, A5, A6):** What is the full list of valid labels? Which one is the positive class? Is the task binary or multiclass? Does each file hold exactly one class, or can a file hold rows of several classes (in which case the label would also be inside the file)?
 6. **Metrics (Steps 6–7, A10):** Which metrics does the assignment require, and which is primary? If the task is multiclass, which averaging (macro or weighted)?
