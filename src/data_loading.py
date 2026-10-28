@@ -16,12 +16,15 @@ import numpy as np
 import pandas as pd
 
 from src.config import (
+    ALL_YEARS,
+    EXPECTED_ROWS_PER_FILE,
     FEATURE_DTYPE,
     FILE_NAME_PATTERN,
     ID_COLUMN,
     LABEL_COLUMN,
     LABEL_MAP,
     META_COLUMNS,
+    N_FEATURES,
     SOURCE_FILE_COLUMN,
     YEAR_COLUMN,
 )
@@ -145,18 +148,37 @@ def check_columns_identical(frames: Mapping[str, pd.DataFrame]) -> None:
 
 
 def get_feature_columns(df: pd.DataFrame) -> list[str]:
-    """Return every column except the metadata columns, in order."""
-    return [c for c in df.columns if c not in META_COLUMNS]
+    """Return every column except the metadata and ID columns, in order.
+
+    ``apkname`` (``ID_COLUMN``) is excluded too, so it can never be returned
+    as a feature even if a raw frame that still has it is passed in.
+    """
+    excluded = {*META_COLUMNS, ID_COLUMN}
+    return [c for c in df.columns if c not in excluded]
 
 
 def load_dataset(data_dir: Path) -> pd.DataFrame:
     """Load every CSV file in ``data_dir`` and combine them into one DataFrame.
 
     Files are processed in sorted name order, and rows keep that order.
+
+    Raises:
+        ValueError: if a file's year (from its name) is not in ``ALL_YEARS``,
+            or for any error raised by ``load_file`` / ``check_columns_identical``.
     """
     # 1. Find the CSV files.
     files = list_data_files(data_dir)
     logger.info("Found %d CSV files in %s", len(files), data_dir)
+
+    # 1b. Reject files for years outside the study period before reading them,
+    #     so a stray but well-formed file cannot be loaded silently.
+    for path in files:
+        year, _ = parse_file_name(path)
+        if year not in ALL_YEARS:
+            raise ValueError(
+                f"{path.name}: year {year} is not in ALL_YEARS "
+                f"({ALL_YEARS[0]}-{ALL_YEARS[-1]})"
+            )
 
     # 2. Load each file (drop apkname, add year / label / source_file).
     frames = {path.name: load_file(path) for path in files}
@@ -168,6 +190,66 @@ def load_dataset(data_dir: Path) -> pd.DataFrame:
     combined = pd.concat(list(frames.values()), ignore_index=True)
     logger.info("Combined dataset shape: %s", combined.shape)
     return combined
+
+
+def validate_dataset(df: pd.DataFrame) -> None:
+    """Check the combined dataset against the verified facts in ``config``.
+
+    Checks that the years are exactly ``ALL_YEARS``, that every year has
+    exactly one benign and one malware file, that every file has
+    ``EXPECTED_ROWS_PER_FILE[year]`` rows, and that there are ``N_FEATURES``
+    feature columns.
+
+    Raises:
+        ValueError: describing every mismatch found.
+    """
+    errors: list[str] = []
+
+    # 1. The years must be exactly the study period.
+    years = sorted(int(y) for y in df[YEAR_COLUMN].unique())
+    if years != sorted(ALL_YEARS):
+        missing = sorted(set(ALL_YEARS) - set(years))
+        extra = sorted(set(years) - set(ALL_YEARS))
+        errors.append(f"years {years} differ from ALL_YEARS (missing {missing}, extra {extra})")
+
+    # 2. Each year needs exactly one benign and one malware file, and each
+    #    file needs the expected number of rows.
+    per_file = df.groupby(
+        [YEAR_COLUMN, LABEL_COLUMN, SOURCE_FILE_COLUMN], sort=True, observed=True
+    ).size()
+    for year in ALL_YEARS:
+        if year not in years:
+            continue
+        expected_rows = EXPECTED_ROWS_PER_FILE[year]
+        for name, label in LABEL_MAP.items():
+            try:
+                files = per_file.loc[(year, label)]
+            except KeyError:
+                files = pd.Series(dtype=int)
+            if len(files) != 1:
+                errors.append(
+                    f"year {year}: expected 1 {name} file, found {len(files)} "
+                    f"({list(files.index)})"
+                )
+                continue
+            file_name, n_rows = files.index[0], int(files.iloc[0])
+            if n_rows != expected_rows:
+                errors.append(
+                    f"{file_name}: {n_rows} rows, expected {expected_rows}"
+                )
+
+    # 3. The number of feature columns must match.
+    n_features = len(get_feature_columns(df))
+    if n_features != N_FEATURES:
+        errors.append(f"{n_features} feature columns, expected {N_FEATURES}")
+
+    if errors:
+        raise ValueError("Dataset validation failed:\n- " + "\n- ".join(errors))
+    logger.info(
+        "Dataset validated: years %d-%d, 2 files per year, expected row counts, "
+        "%d features",
+        ALL_YEARS[0], ALL_YEARS[-1], N_FEATURES,
+    )
 
 
 def summarize_dataset(df: pd.DataFrame) -> pd.DataFrame:

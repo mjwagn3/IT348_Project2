@@ -10,7 +10,12 @@ import logging
 from pathlib import Path
 
 from src import config
-from src.data_loading import get_feature_columns, load_dataset, summarize_dataset
+from src.data_loading import (
+    get_feature_columns,
+    load_dataset,
+    summarize_dataset,
+    validate_dataset,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +41,10 @@ def main(data_dir: Path | None = None, results_dir: Path | None = None) -> None:
         len(config.META_COLUMNS),
         df.memory_usage(deep=True).sum() / 1e6,
     )
+
+    # Check the loaded data against the verified facts (years, files per
+    # year, rows per file, feature count); stop with ValueError on a mismatch.
+    validate_dataset(df)
 
     # Summarize per year and save the table used by docs/step1_data_summary.md.
     summary = summarize_dataset(df)

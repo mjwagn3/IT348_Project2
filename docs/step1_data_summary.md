@@ -70,6 +70,16 @@ The classes are balanced in every year.
 - `ASSIGNMENT.md` says "Each file has 1,500 rows and 1,849 columns." The **columns** match (1,849). The **rows do not**. Only the 2019–2021 files have 1,500 rows. The 2014–2018 files have **9,000** rows each. So there are 99,000 rows in total, not 16 × 1,500 = 24,000. This matches the verified table in `AGENTS.md`.
 - These numbers match `AGENTS.md` and `config.EXPECTED_ROWS_PER_FILE` exactly.
 
+## Fixes after review
+
+The accepted findings in `reviews/step1_review.md` were fixed (R4 was rejected, so it was not applied):
+
+- **R1:** added `validate_dataset(df)` in `src/data_loading.py`, called from `main` right after loading. It raises `ValueError`, listing every mismatch, if the years differ from `ALL_YEARS`, if a year does not have exactly one benign and one malware file, if a file's row count differs from `EXPECTED_ROWS_PER_FILE[year]`, or if the feature count is not `N_FEATURES`. On the real data it passes and logs `Dataset validated: years 2014-2021, 2 files per year, expected row counts, 1848 features`.
+- **R2:** `load_dataset` now raises `ValueError` for any file whose year (from its name) is not in `ALL_YEARS`, before any file is read. `parse_file_name` is unchanged.
+- **R3:** `get_feature_columns` now excludes `ID_COLUMN` (`apkname`) as well as `META_COLUMNS`. This does not change the result on loaded data.
+
+After the fixes, `python -m src.main` succeeds (about 22 s, same per-year table as above), and `python -m pytest tests/ -q` gives 47 passed.
+
 ## How to reproduce
 
 ```bash
