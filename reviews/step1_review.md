@@ -28,3 +28,11 @@ _Filled in by the project lead, not the reviewer._
 | R3 | Review | Accepted | Verified: `get_feature_columns` excludes only META_COLUMNS. It is safe today, but leakage guard 5 says apkname must never be a feature, so exclude ID_COLUMN too (defense in depth). |
 | R4 | Review | **Rejected** | The ~1.5 GB peak is already documented in docs/step1_data_summary.md (Runtime and memory), and it comes from `pd.concat`, not `source_file`. A category dtype for ~99k short strings would save only a few MB, which is not worth a change. |
 | Tests | Tester (tests/step1_test_log.md) | No failures | The lead re-ran `python -m pytest tests/ -q`: 47 passed in 26.0 s, matching the tester's log. |
+
+### Decision log revision (2026-10-28, by the lead after reviewing every comment personally)
+| ID | Source | Decision | Reason |
+|----|--------|----------|--------|
+| R1 | Review | Accepted (confirmed) | Re-reviewed: a missing or short file would otherwise go unnoticed. |
+| R2 | Review | Accepted (confirmed) | Re-reviewed: unexpected years should stop the run. |
+| R3 | Review | Accepted (confirmed) | Re-reviewed: an explicit apkname exclusion guards against leakage. |
+| R4 | Review | **Accepted (changed from Rejected)** | On reflection I prefer to take the reviewer's suggestion: store `source_file` as a `category` dtype. The memory saving is small, but the change is low-risk and keeps the data compact. This supersedes the earlier rejection above. |
