@@ -93,7 +93,7 @@ These figures only describe the data. They were not used to change the preproces
 | 2. Rows checked, not only year lists | `split_by_year` | after filtering, checks that the `year` column of each part holds only that part's years, that the two parts share no index label, and that every requested year has rows |
 | 3. Scaler fitted on training years only | `make_pipeline` | the scaler exists only inside a `Pipeline`; nothing in `src/` calls `fit`/`fit_transform` on test rows or on the combined data. Verified on the real data: `n_samples_seen_ = 54,000`, and the training-only means differ from the train + test means for 1,196 features, so fitting on all rows would have leaked test-year statistics |
 | 4. No random split or shuffle | whole of `src/` | the split is a filter on `year`; `src/` has no `train_test_split`, `KFold(shuffle=True)` or `shuffle=True` |
-| 5. Metadata is never a feature | `split_features_target` (with `get_feature_columns`) | `ValueError` if `label`, `year`, `source_file` or `apkname` would be in `X` |
+| 5. Metadata is never a feature | `get_feature_columns` (exclusion) and `split_features_target` (double check) | `get_feature_columns` leaves out `label`, `year` and `source_file` (`apkname` is dropped in Step 1); `split_features_target` re-checks this and also raises `ValueError` if any feature column is not numeric |
 
 The checks raise `ValueError` explicitly rather than using `assert`, so they also run under `python -O`. The year itself comes only from the file name (Step 1), and the drift results of Step 2 are not used here (guard 7).
 
@@ -105,3 +105,21 @@ python -m src.main --skip-drift  # Steps 1 and 3 only (Step 2 is reporting-only)
 ```
 
 `--skip-drift` is new in this step and is recorded in PLAN.md ("Step 3 additions"), together with the helpers `run_preprocessing`, `format_years` and `summarize_split`.
+
+## Fixes after review
+
+The accepted comments of `reviews/step3_review.md` (1, 2, 3 and 5) were fixed, one commit each. Comment 4 was rejected and not applied. The split, the shapes and every number above are unchanged.
+
+| Comment | Fix |
+|---------|-----|
+| 1 (memory) | `run_preprocessing` no longer casts `X`/`y` to `float32` just to log their shapes and then discards them; it logs rows, feature count and malware share from the split frames. The new `build_model_inputs(train_df, test_df)` builds `X_train, y_train, X_test, y_test` **once**, and `main` keeps them for Step 4. `split_by_year` no longer makes an extra `.copy()` after boolean indexing (which already returns new frames). `run_preprocessing` still returns `(train_df, test_df)`. |
+| 2 (guard 5 could never fail) | The comment now says the metadata/`apkname` exclusion is done by `get_feature_columns` and the check in `split_features_target` is only a double check. A check that can fail was added: every feature column must have a numeric dtype, otherwise `ValueError` names the columns. |
+| 3 (same columns, same order) | New `assert_same_columns(X_train, X_test)` raises `ValueError` (with the column counts and the first differing position) if the names or order differ. `build_model_inputs` calls it, so it runs on the real split in `main`. |
+| 5 (non-unique index) | `split_by_year` raises `ValueError("df index must be unique ...")` before the shared-index check, so duplicate index labels are no longer reported as shared train/test rows. |
+
+`PLAN.md` ("Step 3 additions") was updated in its own commit to record the new helpers and checks.
+
+Re-run after the fixes (2026-11-01):
+
+- `python -m src.main --skip-drift` finished without errors in about 28 s and wrote the same `results/step3_split_summary.csv` as above. The log shows `Step 3: train 54000 rows x 1848 features, malware share 0.500; test 45000 rows x 1848 features, malware share 0.500` and `Model inputs: X_train (54000, 1848) (float32), y_train (54000,); X_test (45000, 1848) (float32), y_test (45000,)`, so the column check passed on the real data.
+- `python -m pytest tests/ -q`: **190 passed, 3 skipped** (the 3 skips are Step 2 static checks for `src/models.py`, `src/evaluation.py` and `src/sustainable.py`, which do not exist yet). All 34 Step 3 tests pass.
