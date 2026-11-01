@@ -150,7 +150,9 @@ def split_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     Raises:
         ValueError: if ``df`` has no ``label`` column or no feature columns,
             if a metadata column or ``apkname`` would end up in ``X``
-            (guard 5), or if ``y`` has values other than 0 and 1.
+            (guard 5, a double check of ``get_feature_columns``), if a
+            feature column is not numeric, or if ``y`` has values other
+            than 0 and 1.
     """
     if LABEL_COLUMN not in df.columns:
         raise ValueError(f"df has no {LABEL_COLUMN!r} column")
@@ -158,11 +160,26 @@ def split_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     if not feature_columns:
         raise ValueError("df has no feature columns")
 
-    # Guard 5: metadata and the ID column are never features. Checked with an
-    # explicit exception, not `assert`, so it also runs under `python -O`.
+    # Guard 5: metadata and the ID column are never features. The exclusion
+    # itself is done by get_feature_columns (and apkname is dropped in
+    # Step 1), so this line is only a double check that would catch a future
+    # change there; it cannot fail with the current code (review comment 2).
     leaked = [c for c in feature_columns if c in {*META_COLUMNS, ID_COLUMN}]
     if leaked:
         raise ValueError(f"Metadata/ID column(s) {leaked} would be used as features")
+
+    # Independent check that can fail: every feature must be a numeric count.
+    # A text column (e.g. an identifier or file name that slipped in) would
+    # be caught here instead of failing later in the float32 cast.
+    non_numeric = [
+        c for c, dtype in df.dtypes[feature_columns].items()
+        if not pd.api.types.is_numeric_dtype(dtype)
+    ]
+    if non_numeric:
+        raise ValueError(
+            f"{len(non_numeric)} feature column(s) are not numeric, "
+            f"e.g. {non_numeric[:5]}"
+        )
 
     # The target must be binary: benign (0) or malware (1).
     y = df[LABEL_COLUMN]
