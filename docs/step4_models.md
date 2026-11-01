@@ -90,9 +90,26 @@ From the one-off check script (training data only):
 - No random split or shuffle is used. The only randomness is the Random Forest's bootstrap and feature sampling, seeded with `random_state=42`. Training twice gives identical predictions.
 - The Step 2 drift results are not used (guard 7). All 1,848 features go into both models.
 
+## Fixes after review
+
+`reviews/step4_review.md` accepted comments 1, 2 and 3 (comment 4 was rejected and not applied). Each fix is in its own commit. No function signature changed, and the columns of `step4_training_summary.csv` are unchanged.
+
+| # | Fix |
+|---|-----|
+| 1 | After each fit, `run_training` compares Logistic Regression's `n_iter` with `max_iter`. It logs a **WARNING** if `n_iter >= max_iter` (lbfgs stopped before converging) and an INFO line otherwise. This makes non-convergence visible in Step 7, where the model is retrained on other windows. The decision log also mentioned a `converged` CSV column. It was **not** added, because `tests/test_step4_models.py` checks the exact column list. The `n_iter`/`max_iter` columns already hold the same information. |
+| 2 | `main` now runs the guard-1 check (`assert_disjoint_years`) on the `year` values **actually present** in `train_df` and `test_df`, not on the two config constants. It also passes the train years derived from `train_df` to `run_training`, so the `train_years` entry in the CSV always describes the rows in `X_train`. |
+| 3 | `train_classifiers` times each fit **once** and attaches it to the pipeline as `fit_seconds_` (constant `FIT_SECONDS_ATTR` in `src/models.py`). `run_training` calls `train_classifiers` once with all classifiers and writes that value to `fit_seconds`, so the log and the CSV report the same number. |
+
+Re-run after the fixes (`python -m src.main --skip-drift`, 2026-11-01):
+
+- The log shows `Step 4: logistic_regression converged (n_iter=173 < max_iter=1000)`, and there was no warning.
+- The guard-1 check on the data passed: train years 2014–2016 and test years 2017–2021 do not overlap.
+- `results/step4_training_summary.csv`: Logistic Regression 7.42 s, Random Forest 5.47 s. The log lines from `train_classifiers` show the same times, rounded (7.4 s and 5.5 s). Every other value (rows, features, scaler rows seen, 173/1000 iterations) is unchanged.
+- `python -m pytest tests/ -q`: **213 passed, 2 skipped**. The 2 skipped tests are waiting for `src/evaluation.py` and `src/sustainable.py`, which belong to later steps.
+
 ## Files
 
-- `src/models.py` (new): `get_classifiers(random_state=42, include_dummy=False)`, `train_classifiers(classifiers, X_train, y_train)`, and the name constants `LOGISTIC_REGRESSION`, `RANDOM_FOREST` and `DUMMY`.
+- `src/models.py` (new): `get_classifiers(random_state=42, include_dummy=False)`, `train_classifiers(classifiers, X_train, y_train)`, the name constants `LOGISTIC_REGRESSION`, `RANDOM_FOREST` and `DUMMY`, and `FIT_SECONDS_ATTR` (added after review).
 - `src/main.py`: Step 4 block in `main`, and the new `run_training(X_train, y_train, results_dir, train_years)`.
 - `results/step4_training_summary.csv` (runtime output, gitignored).
 - `PLAN.md`: a "Step 4 additions" note (additive; no signature changed).
