@@ -34,6 +34,7 @@ Most checks were run by my lead Claude session at my direction. They are all vis
    - Expanding-window LR on 2020: 0.8967 with 93,000 training rows (Step 7).
 
    All four matched the builder exactly.
+5. **My own re-run:** on 2026-11-01 I personally ran `python verification/check_step5_lr_accuracy.py` in my terminal. It retrains Logistic Regression on 2014-2016 without any project code and printed `accuracy=0.8366 f1=0.8423 n=45000`, exactly the builder's Step 5 result in `docs/step5_evaluation.md` (recorded at the end of `lead_session/02_2026-11-01_lead_session.md`).
 
 ## 6. Parts you wrote or edited by hand
 

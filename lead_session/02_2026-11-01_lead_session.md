@@ -6177,3 +6177,367 @@ I'll do both. First I'll export the lead sessions; the export script removes ema
 3438664 Oct 28 d557cd8f-733a-4ec1-a5e7-23aa489a9b9c.jsonl
 Shell cwd was reset to C:\Users\micha\IT348_Project2
 ```
+
+### Tool call: Bash (2026-11-01T21:35:32.987Z)
+
+```
+{
+  "command": "cd /c/Users/micha/IT348_Project2; P=~/.claude/projects/C--Users-micha-IT348-Project2; mkdir -p lead_session; python notes/export_transcript.py $P/d557cd8f-733a-4ec1-a5e7-23aa489a9b9c.jsonl lead_session/01_2026-10-28_lead_session.md \"Lead session 1 (2026-10-28): Steps 0-2\" && python notes/export_transcript.py $P/a1b33e50-ca43-480f-a22c-2aab4d3f6138.jsonl lead_session/02_2026-11-01_lead_session.md \"Lead session 2 (2026-11-01): harness adoption, Steps 3-7, final deliverables\"; ls -la lead_session; grep -c \"@gmail\\|@ilstu\" lead_session/*.md; grep -n \"pandas\" lead_session/01_*.md | grep -i \"9,000\\|9000\\|rows\" | head -5",
+  "description": "Export both lead sessions and check for emails"
+}
+```
+
+### Tool result (2026-11-01T21:35:45.500Z)
+
+````
+total 996
+drwxr-xr-x 1 micha 197609      0 Nov  1 15:35 .
+drwxr-xr-x 1 micha 197609      0 Nov  1 15:35 ..
+-rw-r--r-- 1 micha 197609 506630 Nov  1 15:35 01_2026-10-28_lead_session.md
+-rw-r--r-- 1 micha 197609 503414 Nov  1 15:35 02_2026-11-01_lead_session.md
+lead_session/01_2026-10-28_lead_session.md:0
+lead_session/02_2026-11-01_lead_session.md:0
+1715:  "command": "python -I -c \"\nimport glob,pandas as pd\ncols=[tuple(pd.read_csv(f,nrows=0).columns) for f in sorted(glob.glob('input_data/*.csv'))]\nprint('identical columns across all files:', len(set(cols))==1)\n\"",
+1739:  "content": "# IT348 Project 2: Project Context\n\nAll three agents (builder, reviewer and tester) read this file first. It is the shared source of truth about the project. The full assignment is in `ASSIGNMENT.md`. If this file and `PLAN.md` disagree, this file wins.\n\n## Project goal\nClassify Android apps as **malware** or **goodware** using API-call features, with at least two scikit-learn classifiers. Measure how **data drift** across 8 years (2014–2021) hurts performance, and test a **sustainable approach** (periodic retraining or incremental learning) against a model that is never updated.\n\nThe work is done in Steps 1–7 of `ASSIGNMENT.md`:\n1. Prepare the data\n2. Analyze drift (e.g. Kolmogorov–Smirnov test)\n3. Preprocess (scaling and the split by year)\n4. Train at least two classifiers\n5. Evaluate them\n6. Predict on the test data, with results per year\n7. Try a sustainable approach\n\n## Dataset\n- **Location:** `input_data/`, with 16 CSV files. The folder is gitignored. Unzip `input_data.zip` into the project root to recreate it.\n- **One row = one app.** The **first column, `apkname`** (the app's package name plus a hash), is an identifier and **must be dropped**.\n- The other **1,848 columns** are API-call features: non-negative integer counts, with column names like `Landroid/accounts/AccountManager;.addAccount:(...)`. Every file has the same columns in the same order, and there are no missing values.\n- Rows and columns per file, as verified by the project lead on 2026-10-28 with pandas:\n\n| Years      | Rows per file | Rows per year (benign + malware) | Columns in the file | Feature columns after dropping `apkname` |\n|------------|---------------|----------------------------------|---------------------|------------------------------------------|\n| 2014–2018  | 9,000         | 18,000                           | 1,849               | 1,848                                    |\n| 2019–2021  | 1,500         | 3,000                            | 1,849               | 1,848                                    |\n\n> **Note:** `ASSIGNMENT.md` says every file has 1,500 rows. The real files for 2014–2018 have 9,000 rows. Tests must use the verified numbers in this table.\n\n- **Memory:** the full dataset is about 99,000 rows × 1,848 features. Load the features as `int32` or `float32`, not the default `int64`/`float64`.\n\n## Labels in file names\n- File-name pattern: `sampled_<year>_<class>_api.csv`, e.g. `sampled_2017_malware_api.csv`.\n- Regex: `^sampled_(?P<year>\\d{4})_(?P<label>benign|malware)_api\\.csv$`\n- `benign` means goodware, with target **0**. `malware` has target **1**, the positive class. Each file holds exactly one class, so every year has one benign file and one malware file with the same number of rows, giving balanced classes.\n- The year comes **only** from the file name. `label`, `year` and the source file name are metadata and are **never** features.\n\n## Split by year and leakage rules\n- The split is by **year**, never random, because the point is to measure drift. Default split: **train on 2014–2016, test on each of 2017–2021 separately.** `PLAN.md` may change this split, but it must record the reason.\n- No test-year data may be used in training, scaling or feature selection. Fit the scaler, and anything else that is fitted, on the training years only, then apply it to the test years.\n- In Step 7 (retraining or incremental learning), a model evaluated on year *Y* may only have been trained on years **before** *Y*.\n\n## Metrics\n- **Accuracy is the primary metric** (the assignment requires it). Also report precision, recall and F1 with malware (1) as the positive class.\n- Report metrics per test year as well as overall.\n\n## Folder layout\n```\nIT348_Project2/\n├── AGENTS.md            # this file (shared project context)\n├── CLAUDE.md            # pointer: imports AGENTS.md for Claude Code\n├── ASSIGNMENT.md        # the assignment text\n├── PLAN.md              # the plan for Steps 1–7 (builder)\n├── README.md            # tool and model per agent role, workflow, how to run\n├── input_data/          # the 16 CSV files (gitignored)\n├── src/                 # project code (written only by the builder)\n├── tests/               # pytest files + stepN_test_log.md (tester)\n├── docs/                # builder reports: step1_data_summary.md ... step7_sustainable_approach.md\n├── reviews/             # step0_plan_review.md, stepN_review.md (+ stepN.diff), each ending with a decision log\n├── results/             # metrics tables and figures created at runtime\n├── transcripts/         # NN_YYYY-MM-DD_<role>_stepN.md, one per agent session\n└── .claude/agents/      # builder.md, reviewer.md, tester.md\n```\n\n### Required reports for each step\n| Step | Builder (`docs/`) | Reviewer (`reviews/`) | Tester (`tests/`) |\n|------|-------------------|-----------------------|-------------------|\n| 0 | `PLAN.md` | `step0_plan_review.md` | – |\n| 1 | `step1_data_summary.md` | `step1_review.md` | `step1_test_log.md` |\n| 2 | `step2_drift_analysis.md` | `step2_review.md` | `step2_test_log.md` |\n| 3 | `step3_preprocessing.md` | `step3_review.md` | `step3_test_log.md` |\n| 4 | `step4_models.md` | `step4_review.md` | `step4_test_log.md` |\n| 5 | `step5_evaluation.md` | `step5_review.md` | `step5_test_log.md` |\n| 6 | `step6_test_results.md` | `step6_review.md` | `step6_test_log.md` |\n| 7 | `step7_sustainable_approach.md` | `step7_review.md` | `step7_test_log.md` |\n\n## Coding conventions\n- Python 3.12, using pandas, numpy, scikit-learn, scipy and pytest. Dependencies go in `requirements.txt`.\n- Follow PEP 8 and use `snake_case`. Put type hints and a docstring on public functions. Add a comment explaining each major step, as the assignment requires.\n- Keep the code in small modules under `src/`. Never hard-code absolute paths; build paths from the project root.\n- Use `RANDOM_STATE = 42` everywhere randomness is involved.\n- Log shapes and summaries instead of printing large DataFrames.\n- **Commits** start with the role that did the work: `[builder]`, `[reviewer]`, `[tester]` or `[lead]`. Never squash or rewrite history.\n\n## How to run\n```bash\npip install -r requirements.txt\npython -m src.main          # entry point (to be confirmed in PLAN.md)\npython -m pytest tests/ -v  # run all tests\n```\n"
+1813:  "command": "git rm -q --cached tests/output/.gitkeep && rm -rf tests/output && git add -A && git status --short && git commit -q -m \"[lead] Fill in AGENTS.md from the assignment and verified data; align agent roles with deliverables\n\n- Add ASSIGNMENT.md (text of Project_2_updated.docx)\n- AGENTS.md: real dataset facts (verified with pandas: 2014-2018 files have\n  9,000 rows, 2019-2021 have 1,500; 1,849 columns incl. apkname), file-name\n  pattern, labels, split by year, accuracy as primary metric, folder layout\n- Agents: builder writes docs/ reports, tester writes tests/stepN_test_log.md,\n  reviewer reads ASSIGNMENT.md for Step 0\n- Ignore input_data/ and results/\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git log --oneline | head -3",
+2212:  "command": "cat >> reviews/step0_plan_review.md <<'EOF'\n| R1 | Review (step0_plan_review) | Accepted | Checked against ASSIGNMENT.md: the plan's steps are load/labels/validation/split/preprocess/train/evaluate, not the assignment's Steps 1–7. Every per-step docs/, reviews/ and tests/ file would describe the wrong work. |\n| R2 | Review | Accepted | The assignment's Step 2 and docs/step2_drift_analysis.md require a drift measurement (e.g. KS test). Add scipy. |\n| R3 | Review | Accepted | The assignment's Step 7 requires retraining or incremental learning compared with a never-updated model. The plan had no such step. |\n| R4 | Review | Accepted | This is a real leakage risk: with partial_fit or retraining on years ≤ Y, the model would be scored on data it trained on. AGENTS.md already states the rule, so the plan needs a code guard and a test for it. |\n| R5 | Review | Accepted | The assignment says accuracy is the primary metric. I checked that every year has equal benign and malware rows, so the plan's reason for using F1 (imbalance) does not apply. P/R/F1 are kept as extra metrics. |\n| R6 | Review | Accepted | AGENTS.md wins over PLAN.md. Training on 2014–2016 and testing each of 2017–2021 separately gives the per-year results that Step 6 requires. |\n| R7 | Review | Accepted | I verified the real facts with pandas: input_data/, sampled_<year>_<class>_api.csv, 9,000 rows per file for 2014–2018, 1,500 for 2019–2021, 1,849 columns. |\n| R8 | Review | Accepted | \"At least two classifiers\" means two real models. A DummyClassifier may stay as an extra baseline, but both real models must be trained and reported. |\n| R9 | Review | Accepted | The docs/ reports, tests/stepN_test_log.md and transcripts/ are required deliverables. |\n| R10 | Review | Accepted | One cycle per step, so each step has its own required review and test log. Steps can still be grouped later if they are small, but the file names stay one per step. |\n| R11 | Review | Accepted | The TODOs and open questions are now answered in AGENTS.md and ASSIGNMENT.md. |\n| R12 | Review | Accepted | AGENTS.md says Python 3.12, which is the installed version. |\n| R13 | Review | Accepted | The full data is about 99k rows × 1,848 features, roughly 1.5 GB as int64. Loading as int32 halves this. |\n| R14 | Review | Accepted | If drift statistics that include test years were used to pick features, information from the test years would leak in. Drift is for analysis only. |\n| R15 | Review | Accepted | The counts are now verified, so the real-data tests should be required. They can be skipped only when input_data/ is missing. |\n| R16 | Review | Accepted | A cheap check that the dropped column is named apkname protects against dropping a feature by mistake. |\n| R17 | Review | Accepted | I verified that all features are integer counts with no missing values, so the imputer, one-hot encoding and missing-column rule add complexity for nothing. Scaling stays, as Step 3 requires. |\n| R18 | Review | **Rejected** | The reviewer is correct that class_weight=\"balanced\" has no effect on balanced data, but it is harmless. It also keeps the models correct if a retraining window in Step 7 ends up imbalanced. This is not worth a change. |\n| R19 | Review | Accepted | The assignment requires role-prefixed commits and committing the revised plan before Step 1. |\n| R20 | Review | Accepted | The overview should state the real goal: malware detection, drift and a sustainable approach. |\n| P1 | Preliminary review (step0_prelim_review_*, R2) | Accepted | The label could leak through differences between files, since each file holds one class. Check that the columns are identical for every file, not only every year. I verified they are identical today; the check keeps it that way. |\n| P2 | Preliminary review (step0_prelim_review_agents_md, R6) | Accepted | There is a circular import between models and evaluation. Move the metric code to src/metrics.py. |\n| P3 | Preliminary reviews (R7 in both) | Accepted | Default arguments like `= DATA_DIR` are fixed when the module is imported, so tests could not swap the paths. Pass paths as arguments. |\n| P4 | Preliminary reviews (R1 in both) | **Rejected** | \"Stop if the labels, positive class or years are not set\" is no longer needed: AGENTS.md now fixes the labels (benign = 0, malware = 1) and the years, and the file-name regex accepts only benign or malware. |\nEOF\ngit add reviews/step0_plan_review.md && git commit -q -m \"[lead] Step 0 decision log\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git log --oneline | head -1",
+2571:  Step 1 is in place and `python -m src.main` runs cleanly on the real data: all 16 files load, giving one dataset of 99,000 rows × 1,848 features plus 3 label/year/file-name columns. It took about 23 s and peaked at about 1.5 GB of memory. One problem will block Step 2: on this machine Windows Application Control stops scipy from loading, so `import scipy` and `import sklearn` both fail. Step 1 only uses pandas and numpy, so it is not affected. Nothing was committed, and I wrote no tests.
+````
+
+## Assistant (2026-11-01T21:35:47.781Z)
+
+The exports contain no email addresses. Now I'll make the reflection accurate about who did each check.
+
+### Tool call: Edit (2026-11-01T21:35:52.147Z)
+
+```
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\micha\\IT348_Project2\\REFLECTION.md",
+  "old_string": "1. **Data facts:** before Step 1, I loaded every CSV with pandas and found 9,000 rows per file for 2014-2018, not the 1,500 the assignment says. I recorded the real counts in AGENTS.md, and the tests use them.\n2. **Re-ran the code and tests myself** after each step: for example, `python -m pytest tests/ -q` for Step 1 (recorded in `reviews/step1_review.md`), and the harness's logged re-runs for every step (`python harness.py test N`).\n3. **Recomputed a KS statistic** for Step 2 with a standalone scipy script (`f5de69b`).\n4. **Independent scripts with no project code** (`verification/`, `085f75f`):",
+  "new_string": "Most checks were run by my lead Claude session at my direction. They are all visible in `lead_session/`.\n1. **Data facts:** before Step 1, the lead session loaded every CSV with pandas and found 9,000 rows per file for 2014-2018, not the 1,500 the assignment says (`lead_session/01_2026-10-28_lead_session.md`). The real counts went into AGENTS.md, and the tests use them.\n2. **Re-ran the code and tests** after each step: for example, `python -m pytest tests/ -q` for Step 1 (recorded in `reviews/step1_review.md`), and the harness's logged re-runs for every step (`python harness.py test N`).\n3. **Recomputed a KS statistic** for Step 2 with a standalone scipy script (`f5de69b`).\n4. **Independent scripts with no project code** (`verification/`, `085f75f`):"
+}
+```
+
+### Tool call: Edit (2026-11-01T21:35:53.739Z)
+
+```
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\micha\\IT348_Project2\\REFLECTION.md",
+  "old_string": "Earlier, the Step 1 builder claimed scipy was blocked; I had it checked, scipy worked, and the drift step used it (`1c8063a`).",
+  "new_string": "Earlier, the Step 1 builder claimed Windows was blocking scipy. My lead session re-checked it, found scipy worked, and the drift step used it (`1c8063a`)."
+}
+```
+
+### Tool call: Edit (2026-11-01T21:35:55.580Z)
+
+```
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\micha\\IT348_Project2\\README.md",
+  "old_string": "- **Lead session:** my own lead session (which contains every prompt) is kept out of `transcripts/`, so no transcript contains another role's prompt.",
+  "new_string": "- **Lead session:** my own lead sessions are exported in [`lead_session/`](lead_session/) as a complete record of how I directed the agents. They contain every prompt, my decisions and the verification runs. They are kept out of `transcripts/` so that no role transcript contains another role's prompt."
+}
+```
+
+### Tool result (2026-11-01T21:35:55.695Z)
+
+```
+The file C:\Users\micha\IT348_Project2\REFLECTION.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+### Tool result (2026-11-01T21:35:55.867Z)
+
+```
+The file C:\Users\micha\IT348_Project2\REFLECTION.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+### Tool result (2026-11-01T21:35:55.980Z)
+
+```
+The file C:\Users\micha\IT348_Project2\README.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
+
+### Tool call: Bash (2026-11-01T21:35:59.240Z)
+
+```
+{
+  "command": "cd /c/Users/micha/IT348_Project2; git add lead_session README.md REFLECTION.md && git commit -q -m \"[student] Add lead session exports; make REFLECTION accurate about who ran each check\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git log --oneline -1; python harness.py check 2>&1 | grep -E \"^Run |FAIL|role's prompt|session id\"",
+  "description": "Commit lead sessions and re-run checker",
+  "timeout": 300000
+}
+```
+
+### Tool result (2026-11-01T21:36:15.768Z)
+
+```
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'REFLECTION.md', LF will be replaced by CRLF the next time Git touches it
+3d31f85 [student] Add lead session exports; make REFLECTION accurate about who ran each check
+Run 2026-11-01T15:36:15-06:00: 24 pass, 2 warn, 0 fail.
+- [PASS] No transcript contains another role's prompt.
+```
+
+### Tool call: Bash (2026-11-01T21:36:17.538Z)
+
+```
+{
+  "command": "cd /c/Users/micha/IT348_Project2; git push -q origin master 2>&1 | tail -2; git status -sb | head -1",
+  "description": "Push the new commit to GitHub"
+}
+```
+
+### Tool result (2026-11-01T21:36:29.663Z)
+
+```
+## master...origin/master
+```
+
+## Assistant (2026-11-01T21:36:34.693Z)
+
+Steps 1 and 2 are mostly done and pushed to GitHub (commit `3d31f85`). The grading checker still shows 0 failures.
+
+- **Lead sessions added:** both of my lead sessions (Oct 28 and today) are exported to `lead_session/`, with email addresses removed. The record now runs from the first session to the last, including every prompt and every decision you made. `README.md` links to them.
+- **Reflection corrected:** it no longer says "I" for checks that my session ran. It now says my lead session ran them at your direction, and points to `lead_session/` as evidence.
+
+**The one thing only you can do (2 minutes):** run one verification yourself, so you can honestly say you checked a result. Type this in the prompt:
+
+```
+! python verification/check_step5_lr_accuracy.py
+```
+
+It should print `accuracy=0.8366 f1=0.8423 n=45000`, the same as the builder's Step 5 result. Then tell me, and I'll add a line to reflection question 5 saying that you personally re-ran it and the result matched, then commit and push.
+
+One small note: today's session file is a snapshot up to now. I'll re-export it right before your final submission so it includes everything.
+
+After that, do you want the **15-minute check-in rehearsal**, adding a third classifier and walking through how each module works?
+
+## User (2026-11-01T21:37:20.461Z)
+
+do whats next
+
+## Assistant (2026-11-01T21:37:24.190Z)
+
+The next step is the check-in rehearsal. First I'll check exactly how a new classifier would flow through the code, so the walkthrough is accurate.
+
+### Tool call: Bash (2026-11-01T21:37:25.381Z)
+
+```
+{
+  "command": "cd /c/Users/micha/IT348_Project2; wc -l src/*.py; grep -n \"get_classifiers\\|def run_\\|def main\" src/main.py | head -20; grep -n \"get_classifiers\\|classifiers\" src/sustainable.py | head -8; sed -n 40,80p src/models.py",
+  "description": "Trace how classifiers flow through the code"
+}
+```
+
+### Tool result (2026-11-01T21:37:27.227Z)
+
+```
+     1 src/__init__.py
+    56 src/config.py
+   285 src/data_loading.py
+   511 src/drift.py
+   259 src/evaluation.py
+   663 src/main.py
+    88 src/metrics.py
+   123 src/models.py
+   334 src/preprocessing.py
+   618 src/sustainable.py
+  2938 total
+50:from src.models import FIT_SECONDS_ATTR, get_classifiers, train_classifiers
+79:def main(
+196:def run_drift_analysis(
+297:def run_preprocessing(
+338:def run_training(
+344:    """Step 4: train every classifier from ``get_classifiers`` on the training rows.
+359:    models = train_classifiers(get_classifiers(), X_train, y_train)
+409:def run_evaluation(
+449:def run_per_year_evaluation(
+537:def run_sustainable(
+546:    Runs, for both classifiers from ``get_classifiers``: ``static_evaluation``
+572:    classifiers = get_classifiers()
+177:def _check_classifiers(classifiers: Mapping[str, BaseEstimator]) -> None:
+178:    if not classifiers:
+179:        raise ValueError("classifiers must not be empty")
+210:    classifiers: Mapping[str, BaseEstimator],
+224:        ValueError: if ``classifiers`` or a year list is empty, a year has no
+227:    _check_classifiers(classifiers)
+240:    for name, classifier in classifiers.items():
+258:    classifiers: Mapping[str, BaseEstimator],
+# the wall-clock seconds of its fit (scaler + model). It is measured once,
+# so the log and the Step 4 summary CSV report the same number.
+FIT_SECONDS_ATTR = "fit_seconds_"
+
+
+def get_classifiers(
+    random_state: int = RANDOM_STATE,
+    include_dummy: bool = False,
+) -> dict[str, BaseEstimator]:
+    """Return the unfitted classifiers for Step 4, keyed by name.
+
+    Args:
+        random_state: seed for every estimator that uses randomness.
+        include_dummy: also return a ``DummyClassifier(strategy="most_frequent")``
+            as a reference floor. It is not one of the two real classifiers.
+
+    ``class_weight="balanced"`` has no effect on the balanced default split,
+    but keeps the models correct if a Step 7 training window is imbalanced.
+    """
+    classifiers: dict[str, BaseEstimator] = {
+        # Linear baseline. lbfgs with L2 (C=1.0) on standardized features;
+        # max_iter=1000 leaves room for convergence on 1,848 features.
+        LOGISTIC_REGRESSION: LogisticRegression(
+            max_iter=1000,
+            class_weight="balanced",
+            random_state=random_state,
+        ),
+        # Non-linear ensemble: 100 fully grown trees, all CPU cores.
+        RANDOM_FOREST: RandomForestClassifier(
+            n_estimators=100,
+            class_weight="balanced",
+            n_jobs=-1,
+            random_state=random_state,
+        ),
+    }
+    if include_dummy:
+        # Reference floor only (always predicts the most frequent class).
+        classifiers[DUMMY] = DummyClassifier(strategy="most_frequent")
+    return classifiers
+```
+
+## Assistant (2026-11-01T21:37:30.611Z)
+
+Here is your **check-in rehearsal guide**. I also saved a copy to `notes/checkin_guide.md`, which is not committed, for review before the check-in.
+
+### Tool call: Write (2026-11-01T21:37:47.645Z)
+
+```
+{
+  "file_path": "C:\\Users\\micha\\IT348_Project2\\notes\\checkin_guide.md",
+  "content": "# Live check-in guide (10 minutes)\n\n## 1. The 30-second story\n\"I classify Android apps as malware or benign from 1,848 API-call counts. Models trained on 2014–2016 are about 95% accurate in 2017–18 but drop to about 57% from 2019 on: the data drifted, and the models then call almost everything malware. Retraining the Random Forest yearly on the last 3 years recovers about 93–94% in 2020–21 at half the cost of keeping all history. No approach saves 2019, the first year after the shift, so I'd add drift monitoring.\"\n\n## 2. The code: one module per step (src/)\n| File | Step | What it does, in one sentence |\n|---|---|---|\n| `config.py` | all | Constants: paths, years, `TRAIN_YEARS` 2014–16, `TEST_YEARS` 2017–21, `RANDOM_STATE = 42`. |\n| `data_loading.py` | 1 | Reads the 16 CSVs, drops `apkname`, gets label and year from the file name, combines everything, validates row counts. |\n| `drift.py` | 2 | KS test per feature between years; year × year matrix and the features that drift most (reporting only, never fed to models). |\n| `preprocessing.py` | 3 | Splits by year (never random), separates X/y, builds `Pipeline(StandardScaler, model)`; leakage guards. |\n| `models.py` | 4 | `get_classifiers()` returns the models; `train_classifiers()` fits them on training rows only. |\n| `metrics.py` | 5 | Accuracy, precision, recall, F1 with malware = 1, plus confusion counts. |\n| `evaluation.py` | 5–6 | Scores models overall and per year (`predict` only, never `fit`); the per-year chart. |\n| `sustainable.py` | 7 | Static vs. expanding/sliding retraining vs. incremental SGD; `assert_trained_before` guard. |\n| `main.py` | all | Runs Steps 1–7 in order and saves everything to `results/` (`--skip-drift` skips Step 2). |\n\n## 3. Likely questions and short answers\n- **How do you prevent leakage?** The split is by year and checked on the real data; the scaler is inside a Pipeline fitted only on training rows; test rows only go through `predict`; in Step 7, `assert_trained_before` runs before every evaluation (a model tested on year Y saw only years < Y).\n- **Why scale?** Logistic Regression needs features on similar scales; counts range from 0 to hundreds. (Random Forest doesn't need it, but the same pipeline keeps the setup consistent.)\n- **Why accuracy as primary?** The assignment requires it, and every year is exactly 50/50 benign/malware, so accuracy isn't misleading here.\n- **Why did 2019 fail?** Apps changed: new Android APIs appear and benign apps grow, so 2019 benign apps look like the old malware. The models flag 91–95% as malware (recall about 0.98, but benign accuracy only 8–18%).\n- **Why a 3-year window over all history?** Same Random Forest accuracy (0.871 mean) with 225k instead of 405k rows fitted, and it forgets outdated apps.\n- **Why is incremental learning unstable?** One `partial_fit` pass on the small 2020 year (3,000 rows) pulls the model off; freezing the scaler (my decision) didn't fix it.\n- **What did you reject and why?** Step 0 comment 18 (`class_weight`): harmless, and it protects imbalanced Step 7 windows.\n\n## 4. Practice change: \"add a classifier\" (e.g. Gradient Boosting)\nPrompt the agent: *\"As the builder, add a third classifier, HistGradientBoostingClassifier(random_state=42), to get_classifiers in src/models.py, run python -m src.main --skip-drift and the tests, and report its per-year accuracy.\"*\n- **Where it goes:** one new entry in the dictionary in `get_classifiers()` in `src/models.py`, plus a name constant (like `LOGISTIC_REGRESSION`).\n- **Why that's enough:** Steps 4–7 all loop over `get_classifiers()`, so training, evaluation, per-year results and Step 7 pick it up automatically, and the Step 5/6 cross-check makes sure both tables list the same classifiers.\n- **Things to watch:** some tests may check exactly two names; Step 7 runtime grows by about a third; the Step 7 figure has one panel per classifier.\n- **Similar change, \"add a drift metric\":** add a function next to `ks_drift` in `src/drift.py` (e.g. the Wasserstein distance from `scipy.stats`) and call it in `run_drift_analysis` in `main.py`.\n\n## 5. Process questions\n- **How were the agents separated?** Each was a fresh-context Claude Code session with only its role prompt; the reviewer saw only AGENTS.md, PLAN.md and the diff; the tester never saw docs/ or reviews/.\n- **How did you verify results?** Independent scripts in `verification/` that use no project code matched the builder exactly (e.g. 0.8366 Step 5 LR accuracy).\n- **Where did you override?** Step 6 comment 2 (training years must come *before* test years) and Step 7 comment 3 (freeze the scaler: the experiment showed it wasn't the cause).\n"
+}
+```
+
+### Tool result (2026-11-01T21:37:48.093Z)
+
+```
+File created successfully at: C:\Users\micha\IT348_Project2\notes\checkin_guide.md (file state is current in your context — no need to Read it back)
+```
+
+## Assistant (2026-11-01T21:37:54.735Z)
+
+I wrote your live check-in study guide and saved it to `notes/checkin_guide.md`. It isn't committed, so it won't go into your submission.
+
+**Your 30-second story** (practice saying it out loud):
+> "I classify Android apps as malware or benign from 1,848 API-call counts. Models trained on 2014–2016 are about 95% accurate in 2017–18 but drop to about 57% from 2019 on: the data drifted, and the models then call almost everything malware. Retraining the Random Forest yearly on the last 3 years recovers about 93–94% in 2020–21 at half the cost of keeping all history. No approach saves 2019, the first year after the shift, so I'd add drift monitoring."
+
+**The most likely live task is "add a classifier":**
+- It's a single new entry in `get_classifiers()` in `src/models.py`.
+- Steps 4–7 all loop over that function, so the new model flows through training, evaluation, the per-year results and Step 7 automatically.
+- To practice, prompt your agent: *"As the builder, add HistGradientBoostingClassifier(random_state=42) to get_classifiers, run `python -m src.main --skip-drift` and the tests, and report its per-year accuracy."*
+
+The guide also covers:
+- what each `src/` file does, in one sentence each;
+- short answers to likely questions: leakage, why scale, why 2019 failed, why a 3-year window, why incremental learning is unstable;
+- how to add a drift metric;
+- your process answers.
+
+**Still waiting on you:**
+1. **Run the verification yourself:** type `! python verification/check_step5_lr_accuracy.py` and tell me what it prints. Then I'll add your personal check to the reflection.
+2. **Read `REPORT.md` and `REFLECTION.md`** and change anything that doesn't sound like you.
+3. **Give your instructor access** (if the repo is private) and submit `https://github.com/mjwagn3/IT348_Project2`.
+
+Once those are done, tell me. I'll re-export this session into `lead_session/` and do the final commit and push.
+
+## User (2026-11-01T21:38:47.156Z)
+
+<bash-input> python verification/check_step5_lr</bash-input>
+
+## User (2026-11-01T21:38:47.972Z)
+
+<bash-stdout></bash-stdout><bash-stderr>C:\Users\micha\AppData\Local\Programs\Python\Python312\python.exe: can't open file 'C:\\Users\\micha\\IT348_Project2\\verification\\check_step5_lr': [Errno 2] No such file or directory
+</bash-stderr>
+
+## Assistant (2026-11-01T21:38:49.998Z)
+
+That didn't run because the file name got cut short: it needs the `_accuracy.py` ending. Please type the full command:
+
+```
+! python verification/check_step5_lr_accuracy.py
+```
+
+It takes about a minute, because it retrains Logistic Regression on 54,000 rows. It should print:
+
+```
+LR pooled 2017-2021: accuracy=0.8366 f1=0.8423 n=45000
+```
+
+## User (2026-11-01T21:39:28.743Z)
+
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+
+## User (2026-11-01T21:38:56.494Z)
+
+<bash-input> python verification/check_step5_lr_accuracy.py</bash-input>
+
+## User (2026-11-01T21:39:28.743Z)
+
+<bash-stdout>Command was manually backgrounded by user with ID: bbnx20ce0. Output is being written to: C:\Users\micha\AppData\Local\Temp\claude\C--Users-micha-IT348-Project2\a1b33e50-ca43-480f-a22c-2aab4d3f6138\tasks\bbnx20ce0.output.</bash-stdout><bash-stderr></bash-stderr>
+
+## User (2026-11-01T21:39:28.929Z)
+
+<task-notification>
+<task-id>bbnx20ce0</task-id>
+<tool-use-id>6ce15c32-36af-47a8-8283-84cb2fbfac14:inner</tool-use-id>
+<output-file>C:\Users\micha\AppData\Local\Temp\claude\C--Users-micha-IT348-Project2\a1b33e50-ca43-480f-a22c-2aab4d3f6138\tasks\bbnx20ce0.output</output-file>
+<status>completed</status>
+<summary>Background command " python verification/check_step5_lr_accuracy.py" completed (exit code 0)</summary>
+</task-notification>
+
+### Tool call: Bash (2026-11-01T21:39:30.765Z)
+
+```
+{
+  "command": "cat \"C:/Users/micha/AppData/Local/Temp/claude/C--Users-micha-IT348-Project2/a1b33e50-ca43-480f-a22c-2aab4d3f6138/tasks/bbnx20ce0.output\"",
+  "description": "Read the user's verification run output"
+}
+```
+
+### Tool result (2026-11-01T21:39:31.718Z)
+
+```
+LR pooled 2017-2021: accuracy=0.8366 f1=0.8423 n=45000
+
+[exited with code 0]
+```
+
+## Assistant (2026-11-01T21:39:32.991Z)
+
+Your run printed `accuracy=0.8366 f1=0.8423 n=45000`, an exact match with the builder's Step 5 numbers. I'll record it in the reflection, re-export this session, and push.
+
+### Tool call: Edit (2026-11-01T21:39:35.093Z)
+
+```
+{
+  "replace_all": false,
+  "file_path": "C:\\Users\\micha\\IT348_Project2\\REFLECTION.md",
+  "old_string": "   All four matched the builder exactly.",
+  "new_string": "   All four matched the builder exactly.\n5. **My own re-run:** on 2026-11-01 I personally ran `python verification/check_step5_lr_accuracy.py` in my terminal. It retrains Logistic Regression on 2014-2016 without any project code and printed `accuracy=0.8366 f1=0.8423 n=45000`, exactly the builder's Step 5 result in `docs/step5_evaluation.md` (recorded at the end of `lead_session/02_2026-11-01_lead_session.md`)."
+}
+```
+
+### Tool call: Bash (2026-11-01T21:39:38.135Z)
+
+```
+{
+  "command": "cd /c/Users/micha/IT348_Project2; python notes/export_transcript.py ~/.claude/projects/C--Users-micha-IT348-Project2/a1b33e50-ca43-480f-a22c-2aab4d3f6138.jsonl lead_session/02_2026-11-01_lead_session.md \"Lead session 2 (2026-11-01): harness adoption, Steps 3-7, final deliverables\" && grep -c \"@gmail\\|@ilstu\" lead_session/02_2026-11-01_lead_session.md; grep -c \"accuracy=0.8366\" lead_session/02_2026-11-01_lead_session.md; git add REFLECTION.md lead_session && git commit -q -m \"[student] Reflection: record my own re-run of the Step 5 verification; refresh lead session export\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\" && git push -q origin master && git log --oneline -1 && git status -sb | head -1; python harness.py check 2>&1 | grep -E \"^Run \"",
+  "description": "Re-export lead session, commit, push, and re-check",
+  "timeout": 300000
+}
+```
+
+### Tool result (2026-11-01T21:39:46.936Z)
+
+```
+The file C:\Users\micha\IT348_Project2\REFLECTION.md has been updated successfully. (file state is current in your context — no need to Read it back)
+```
