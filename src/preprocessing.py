@@ -1,0 +1,229 @@
+"""Step 3: Preprocess Data for Model Training.
+
+Splits the combined dataset by year (never randomly), separates the features
+from the target, and builds the ``StandardScaler`` + model ``Pipeline`` so the
+scaler is only ever fitted on the training years.
+
+This module is the leakage boundary of the project (guards 1-5 in PLAN.md):
+
+- the train and test years must be disjoint and non-empty (guard 1);
+- each part is checked row by row to hold only its own years (guard 2);
+- scaling happens inside a ``Pipeline``, so ``fit`` only sees training rows
+  and test rows only go through ``transform``/``predict`` (guard 3);
+- there is no random split or shuffle anywhere (guard 4);
+- metadata (``label``, ``year``, ``source_file``) and ``apkname`` are never
+  features (guard 5).
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+from sklearn.base import BaseEstimator, clone
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+from src.config import (
+    ID_COLUMN,
+    LABEL_COLUMN,
+    LABEL_MAP,
+    META_COLUMNS,
+    YEAR_COLUMN,
+)
+from src.data_loading import get_feature_columns
+
+logger = logging.getLogger(__name__)
+
+# Features are cast to float32 for the models: half the memory of float64,
+# and StandardScaler keeps float32 input as float32.
+MODEL_DTYPE = np.float32
+
+# Names of the two pipeline steps (used by later steps and by the tests).
+SCALER_STEP = "scaler"
+MODEL_STEP = "model"
+
+
+def format_years(years: Sequence[int]) -> str:
+    """Format years as ``"2014-2016"`` if consecutive, else ``"2014,2016"``.
+
+    A single year is returned as ``"2017"``. The years are sorted first.
+
+    Raises:
+        ValueError: if ``years`` is empty.
+    """
+    ordered = sorted(int(y) for y in years)
+    if not ordered:
+        raise ValueError("years must not be empty")
+    if len(ordered) == 1:
+        return str(ordered[0])
+    if ordered == list(range(ordered[0], ordered[-1] + 1)):
+        return f"{ordered[0]}-{ordered[-1]}"
+    return ",".join(str(y) for y in ordered)
+
+
+def assert_disjoint_years(train_years: Sequence[int], test_years: Sequence[int]) -> None:
+    """Check that the train and test years are both non-empty and disjoint.
+
+    Leakage guard 1: a year may never be used for both training and testing.
+
+    Raises:
+        ValueError: if either set is empty or if a year is in both sets.
+    """
+    train_set = {int(y) for y in train_years}
+    test_set = {int(y) for y in test_years}
+    if not train_set:
+        raise ValueError("train_years must not be empty")
+    if not test_set:
+        raise ValueError("test_years must not be empty")
+    overlap = sorted(train_set & test_set)
+    if overlap:
+        raise ValueError(f"Years {overlap} are in both train_years and test_years")
+
+
+def split_by_year(
+    df: pd.DataFrame,
+    train_years: Sequence[int],
+    test_years: Sequence[int],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split ``df`` into a training part and a test part by the ``year`` column.
+
+    The split is time-based, with no shuffle and no sampling: rows keep their
+    original order and index. Years in neither set are left out.
+
+    Raises:
+        ValueError: if the years overlap or a set is empty (guard 1), if
+            ``df`` has no ``year`` column, if a requested year has no rows,
+            or if a part contains a year it should not (guard 2).
+    """
+    # 1. Guard 1: the two sets of years must be disjoint and non-empty.
+    assert_disjoint_years(train_years, test_years)
+    if YEAR_COLUMN not in df.columns:
+        raise ValueError(f"df has no {YEAR_COLUMN!r} column")
+    train_set = sorted({int(y) for y in train_years})
+    test_set = sorted({int(y) for y in test_years})
+
+    # 2. Every requested year must have rows, so a missing file cannot
+    #    silently shrink a split.
+    present = {int(y) for y in df[YEAR_COLUMN].unique()}
+    missing = [y for y in train_set + test_set if y not in present]
+    if missing:
+        raise ValueError(f"Requested year(s) {missing} have no rows in df")
+
+    # 3. Filter on the year column only (no random split, guard 4).
+    train_df = df.loc[df[YEAR_COLUMN].isin(train_set)].copy()
+    test_df = df.loc[df[YEAR_COLUMN].isin(test_set)].copy()
+
+    # 4. Guard 2: check the rows themselves, not only the year lists.
+    _check_part_years(train_df, train_set, "train")
+    _check_part_years(test_df, test_set, "test")
+    if not train_df.index.intersection(test_df.index).empty:
+        raise ValueError("Train and test parts share row index labels")
+
+    logger.info(
+        "Split by year: train %s -> %s, test %s -> %s",
+        format_years(train_set), train_df.shape, format_years(test_set), test_df.shape,
+    )
+    return train_df, test_df
+
+
+def _check_part_years(part: pd.DataFrame, allowed: Sequence[int], name: str) -> None:
+    """Raise ``ValueError`` if ``part`` has any row whose year is not allowed."""
+    found = {int(y) for y in part[YEAR_COLUMN].unique()}
+    extra = sorted(found - set(allowed))
+    if extra:
+        raise ValueError(f"The {name} part contains rows from year(s) {extra}")
+
+
+def split_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Separate the feature matrix ``X`` from the target ``y``.
+
+    ``X`` holds every feature column (``get_feature_columns``) cast to
+    ``float32``; ``y`` is the ``label`` column (0 = benign, 1 = malware).
+    The index of ``df`` is kept on both.
+
+    Raises:
+        ValueError: if ``df`` has no ``label`` column or no feature columns,
+            if a metadata column or ``apkname`` would end up in ``X``
+            (guard 5), or if ``y`` has values other than 0 and 1.
+    """
+    if LABEL_COLUMN not in df.columns:
+        raise ValueError(f"df has no {LABEL_COLUMN!r} column")
+    feature_columns = get_feature_columns(df)
+    if not feature_columns:
+        raise ValueError("df has no feature columns")
+
+    # Guard 5: metadata and the ID column are never features. Checked with an
+    # explicit exception, not `assert`, so it also runs under `python -O`.
+    leaked = [c for c in feature_columns if c in {*META_COLUMNS, ID_COLUMN}]
+    if leaked:
+        raise ValueError(f"Metadata/ID column(s) {leaked} would be used as features")
+
+    # The target must be binary: benign (0) or malware (1).
+    y = df[LABEL_COLUMN]
+    bad = sorted(set(pd.unique(y)) - set(LABEL_MAP.values()))
+    if bad:
+        raise ValueError(f"{LABEL_COLUMN!r} has values {bad}; expected only 0/1")
+
+    # Cast the integer counts to float32 for the scaler and the models.
+    X = df[feature_columns].astype(MODEL_DTYPE)
+    return X, y.copy()
+
+
+def make_pipeline(model: BaseEstimator) -> Pipeline:
+    """Return ``Pipeline([("scaler", StandardScaler()), ("model", clone(model))])``.
+
+    Guard 3: every call creates a new, unfitted scaler and an unfitted clone
+    of ``model``, so pipelines never share state. Calling ``fit`` on the
+    pipeline with the training rows learns the scaler's means and standard
+    deviations from those rows only; ``predict`` on test rows only applies
+    them.
+    """
+    return Pipeline(
+        [
+            (SCALER_STEP, StandardScaler()),
+            (MODEL_STEP, clone(model)),
+        ]
+    )
+
+
+def summarize_split(train_df: pd.DataFrame, test_df: pd.DataFrame) -> pd.DataFrame:
+    """Summarize a train/test split: one total row per part, then one row per year.
+
+    Columns: ``split`` (``train``/``test``), ``level`` (``total``/``year``),
+    ``years`` (e.g. ``"2014-2016"`` or ``"2017"``), ``rows``, ``benign``,
+    ``malware``, ``n_features``.
+    """
+    rows = []
+    for name, part in (("train", train_df), ("test", test_df)):
+        n_features = len(get_feature_columns(part))
+        labels = part[LABEL_COLUMN]
+        years = sorted(int(y) for y in part[YEAR_COLUMN].unique())
+        # Total row for the whole part.
+        rows.append({
+            "split": name,
+            "level": "total",
+            "years": format_years(years),
+            "rows": int(len(part)),
+            "benign": int((labels == LABEL_MAP["benign"]).sum()),
+            "malware": int((labels == LABEL_MAP["malware"]).sum()),
+            "n_features": n_features,
+        })
+        # One row per year in the part (each test year is evaluated alone).
+        for year, group in part.groupby(YEAR_COLUMN, sort=True):
+            year_labels = group[LABEL_COLUMN]
+            rows.append({
+                "split": name,
+                "level": "year",
+                "years": str(int(year)),
+                "rows": int(len(group)),
+                "benign": int((year_labels == LABEL_MAP["benign"]).sum()),
+                "malware": int((year_labels == LABEL_MAP["malware"]).sum()),
+                "n_features": n_features,
+            })
+    return pd.DataFrame(
+        rows,
+        columns=["split", "level", "years", "rows", "benign", "malware", "n_features"],
+    )
