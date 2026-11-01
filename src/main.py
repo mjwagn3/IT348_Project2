@@ -16,7 +16,7 @@ from __future__ import annotations
 import argparse
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -152,7 +152,13 @@ def main(
     # Score the same frozen pipelines on each test year separately (predict
     # only). Only test_df (2017-2021) is passed, so no training year is
     # scored here.
-    run_per_year_evaluation(models, test_df, results_dir, overall=overall)
+    # The guard and the figure title use the years actually present in the
+    # training rows (data_train_years), not the config constant (Step 6
+    # review comment 1).
+    run_per_year_evaluation(
+        models, test_df, results_dir, overall=overall,
+        train_years=data_train_years,
+    )
 
 
 # Rows per year for the year x year matrix. 3,000 is the size of the smallest
@@ -420,6 +426,7 @@ def run_per_year_evaluation(
     test_df: pd.DataFrame,
     results_dir: Path,
     overall: pd.DataFrame | None = None,
+    train_years: Sequence[int] = config.TRAIN_YEARS,
 ) -> pd.DataFrame:
     """Step 6: evaluate every fitted pipeline on each test year separately.
 
@@ -434,10 +441,16 @@ def run_per_year_evaluation(
     sum to the pooled ones, and the row-weighted mean of the per-year
     accuracies must equal the pooled accuracy. A mismatch raises
     ``ValueError``, because it would mean the two steps scored different rows.
+
+    ``train_years`` are the years the pipelines were actually trained on
+    (``main`` passes the years present in the training rows). They are used
+    for the leakage guard and the figure title. The default
+    (``config.TRAIN_YEARS``) keeps older callers working.
     """
+    train_years = tuple(sorted(int(y) for y in train_years))
     # Leakage guard: the years scored here must not include a training year.
     scored_years = tuple(sorted(int(y) for y in test_df[config.YEAR_COLUMN].unique()))
-    assert_disjoint_years(config.TRAIN_YEARS, scored_years)
+    assert_disjoint_years(train_years, scored_years)
 
     # One row per (classifier, year); predict only, on each year's rows.
     per_year = evaluate_per_year(models, test_df)
@@ -457,7 +470,7 @@ def run_per_year_evaluation(
         accuracy,
         results_dir / "step6_accuracy_by_year.png",
         f"Accuracy per test year (models trained on "
-        f"{format_years(config.TRAIN_YEARS)}, never updated)",
+        f"{format_years(train_years)}, never updated)",
     )
     return per_year
 
