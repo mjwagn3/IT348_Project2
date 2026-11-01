@@ -229,7 +229,11 @@ results/               # created at runtime, gitignored
 **Done when:** Both classifiers train on 2014–2016 with a fixed seed. `docs/step4_models.md` is written, and the Step 4 tests pass.
 
 **Step 4 additions** (recorded by the builder while building Step 4; additive, the signatures above are unchanged):
-- **`run_training(X_train, y_train, results_dir, train_years=TRAIN_YEARS) -> dict[str, Pipeline]`** in `src/main.py` runs Step 4: it calls `train_classifiers` once per classifier from `get_classifiers()` (so each fit time can be recorded), and returns the fitted pipelines keyed by name. `main` re-checks guard 1 (`assert_disjoint_years`) before calling it, and keeps the pipelines in memory for Steps 5–6.
+- **`run_training(X_train, y_train, results_dir, train_years=TRAIN_YEARS) -> dict[str, Pipeline]`** in `src/main.py` runs Step 4: it calls `train_classifiers` once with all classifiers from `get_classifiers()`, and returns the fitted pipelines keyed by name. `main` re-checks guard 1 (`assert_disjoint_years`) before calling it, and keeps the pipelines in memory for Steps 5–6.
+- **After the Step 4 review** (comments 1–3; no signature changed, CSV columns unchanged):
+  - Comment 1: `run_training` logs a WARNING when Logistic Regression's `n_iter >= max_iter` (not converged) and an INFO line when it converged. No `converged` column was added, because the tests check the exact CSV column list.
+  - Comment 2: `main` runs the guard-1 check on the `year` values actually present in `train_df` and `test_df` (not on the config constants) and passes the train years derived from `train_df` to `run_training`. `train_years` in `run_training` is only a label and must describe the rows in `X_train`.
+  - Comment 3: `train_classifiers` times each fit once and attaches it to the pipeline as `FIT_SECONDS_ATTR = "fit_seconds_"` (new constant in `src/models.py`); `run_training` writes that value to `fit_seconds`, so the log and the CSV agree.
 - **`results/step4_training_summary.csv`**, one row per classifier, with columns `classifier`, `estimator`, `train_years`, `n_rows`, `n_features`, `scaler_n_samples_seen`, `fit_seconds`, `n_iter`, `max_iter` (`n_iter`/`max_iter` only for Logistic Regression; empty otherwise).
 - **Name constants in `src/models.py`:** `LOGISTIC_REGRESSION = "logistic_regression"`, `RANDOM_FOREST = "random_forest"`, `DUMMY = "dummy"`.
 - **Input checks:** `train_classifiers` raises `ValueError` if `classifiers` is empty or if `X_train` and `y_train` have different lengths.
