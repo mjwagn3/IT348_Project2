@@ -204,27 +204,31 @@ def plot_accuracy_by_year(table: pd.DataFrame, path: Path, title: str) -> None:
             years, values, color=_SERIES_COLORS[i], marker=_SERIES_MARKERS[i],
             linewidth=2, markersize=7, label=name,
         )
-        # Direct labels on the first and last year only (not on every point).
-        for x, v in ((years[0], values[0]), (years[-1], values[-1])):
+        # Direct labels on the first and last year only (not on every point):
+        # above the point for the best classifier in that year, below it for
+        # the others, so the labels of close lines do not overlap.
+        for x in (years[0], years[-1]):
+            v = float(table.loc[x, name])
+            is_top = v >= float(table.loc[x].max())
             ax.annotate(
                 f"{v:.3f}", (x, v), textcoords="offset points",
-                xytext=(0, 8 if i == 0 else -14), ha="center", fontsize=8,
+                xytext=(0, 9 if is_top else -16), ha="center", fontsize=8,
                 color="#333333",
             )
     # Reference line: a classifier that always predicts one class scores 0.5
     # on these balanced years.
     ax.axhline(0.5, color="#999999", linewidth=1, linestyle="--")
-    ax.text(years[0], 0.505, "always one class (0.5)", fontsize=8,
-            color="#666666", va="bottom")
+    ax.text(years[-1], 0.49, "always one class (0.5)", fontsize=8,
+            color="#666666", ha="right", va="top")
     ax.set_xticks(years, labels=[str(y) for y in years])
     ax.set_xlabel("Test year")
     ax.set_ylabel("Accuracy")
-    ax.set_ylim(0.45, 1.0)
+    ax.set_ylim(0.45, 1.02)
     ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
     ax.set_axisbelow(True)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.legend(frameon=False, loc="lower left")
+    ax.legend(frameon=False, loc="upper right")
     ax.set_title(title, fontsize=10)
     fig.tight_layout()
     fig.savefig(path, dpi=120)
