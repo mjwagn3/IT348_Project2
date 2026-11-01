@@ -307,6 +307,11 @@ results/               # created at runtime, gitignored
 - **`PER_YEAR_COLUMNS`** in `src/evaluation.py` is the column order of the long table: `classifier`, `year`, `n_rows`, `accuracy`, `precision`, `recall`, `f1`, `tn`, `fp`, `fn`, `tp`. Rows are in `models` order, then by year ascending. `accuracy_by_year_table` returns index `year` (ascending) and the classifiers as columns in input order.
 - **Input checks:** `evaluate_per_year` raises `ValueError` if `models` is empty or `test_df` is empty or has no `year` column; `accuracy_by_year_table` raises `ValueError` on a missing column or a duplicate (classifier, year) row.
 - **Import:** `evaluation` now imports `split_features_target` from `preprocessing` (as the approach above requires) and `YEAR_COLUMN` from `config`. This adds the edge `preprocessing` ← `evaluation`; there is still no cycle.
+- **Changes after the Step 6 review** (comments 1–4, accepted in `reviews/step6_review.md`):
+  - **Signature change (comment 1):** `run_per_year_evaluation(models, test_df, results_dir, overall=None, train_years=config.TRAIN_YEARS) -> pd.DataFrame`. `train_years` are the years the pipelines were actually trained on; `main` passes `data_train_years` (the years present in `train_df`, as in Step 4). They are used for the leakage guard and the figure title instead of `config.TRAIN_YEARS`. The default keeps older callers (and the existing tests) working.
+  - **Temporal guard (comment 2):** new `assert_train_before_test(train_years: Sequence[int], test_years: Sequence[int]) -> None` in `src/preprocessing.py` raises `ValueError` if either set is empty or `max(train_years) >= min(test_years)`. `run_per_year_evaluation` calls it after `assert_disjoint_years`, so every training year must come before every scored year.
+  - **Classifier check (comment 3):** the Step 5 cross-check raises `ValueError` if the per-year table and the Step 5 table do not list the same set of classifiers.
+  - **Figure (comment 4):** in `plot_accuracy_by_year` the reference-line text is at the left end; only one classifier per edge year (the first with the highest accuracy) is labelled above its point, the others beside it (left of the first year, right of the last), so labels never sit on the 0.5 line and ties do not overlap; the lower y-limit is `min(0.45, lowest accuracy − 0.03)`. Output CSV columns are unchanged.
 
 ---
 
