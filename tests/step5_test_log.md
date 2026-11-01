@@ -104,3 +104,71 @@ PASSED tests/test_step5_evaluation.py::test_evaluation_module_never_fits
 PASSED tests/test_step5_evaluation.py::test_real_overall_metrics_table
 ============================= 23 passed in 2.79s ==============================
 ```
+
+### Run 2: PASSED
+
+- Time: 2026-11-01T14:21:05-06:00
+- Commit: 8d48fae
+- Result: 23 passed in 3.31s
+- Files: test_step5_evaluation.py
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\micha\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\micha\IT348_Project2
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collecting ... collected 23 items
+
+tests/test_step5_evaluation.py::test_compute_metrics_hand_checked_example PASSED [  4%]
+tests/test_step5_evaluation.py::test_compute_metrics_second_hand_checked_example PASSED [  8%]
+tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[0] PASSED [ 13%]
+tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[1] PASSED [ 17%]
+tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[2] PASSED [ 21%]
+tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[3] PASSED [ 26%]
+tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[4] PASSED [ 30%]
+tests/test_step5_evaluation.py::test_compute_metrics_accepts_pandas_and_numpy_inputs PASSED [ 34%]
+tests/test_step5_evaluation.py::test_compute_metrics_returns_plain_floats_in_unit_interval PASSED [ 39%]
+tests/test_step5_evaluation.py::test_malware_is_the_positive_class PASSED [ 43%]
+tests/test_step5_evaluation.py::test_all_wrong_predictions_do_not_crash PASSED [ 47%]
+tests/test_step5_evaluation.py::test_compute_metrics_rejects_bad_input PASSED [ 52%]
+tests/test_step5_evaluation.py::test_confusion_counts_hand_checked PASSED [ 56%]
+tests/test_step5_evaluation.py::test_confusion_counts_matches_sklearn_and_handles_one_class PASSED [ 60%]
+tests/test_step5_evaluation.py::test_evaluate_overall_table_has_one_row_per_classifier_and_all_columns PASSED [ 65%]
+tests/test_step5_evaluation.py::test_evaluate_overall_scores_the_held_out_rows_not_the_training_rows PASSED [ 69%]
+tests/test_step5_evaluation.py::test_evaluate_overall_does_not_fit PASSED [ 73%]
+tests/test_step5_evaluation.py::test_evaluate_overall_rejects_bad_input PASSED [ 78%]
+tests/test_step5_evaluation.py::test_save_table_creates_parent_folder PASSED [ 82%]
+tests/test_step5_evaluation.py::test_run_evaluation_passes_test_split_to_evaluate_overall PASSED [ 86%]
+tests/test_step5_evaluation.py::test_metrics_module_has_no_project_imports PASSED [ 91%]
+tests/test_step5_evaluation.py::test_evaluation_module_never_fits PASSED [ 95%]
+tests/test_step5_evaluation.py::test_real_overall_metrics_table PASSED   [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_hand_checked_example
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_second_hand_checked_example
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[0]
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[1]
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[2]
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[3]
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_matches_sklearn_on_random_labels[4]
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_accepts_pandas_and_numpy_inputs
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_returns_plain_floats_in_unit_interval
+PASSED tests/test_step5_evaluation.py::test_malware_is_the_positive_class
+PASSED tests/test_step5_evaluation.py::test_all_wrong_predictions_do_not_crash
+PASSED tests/test_step5_evaluation.py::test_compute_metrics_rejects_bad_input
+PASSED tests/test_step5_evaluation.py::test_confusion_counts_hand_checked
+PASSED tests/test_step5_evaluation.py::test_confusion_counts_matches_sklearn_and_handles_one_class
+PASSED tests/test_step5_evaluation.py::test_evaluate_overall_table_has_one_row_per_classifier_and_all_columns
+PASSED tests/test_step5_evaluation.py::test_evaluate_overall_scores_the_held_out_rows_not_the_training_rows
+PASSED tests/test_step5_evaluation.py::test_evaluate_overall_does_not_fit
+PASSED tests/test_step5_evaluation.py::test_evaluate_overall_rejects_bad_input
+PASSED tests/test_step5_evaluation.py::test_save_table_creates_parent_folder
+PASSED tests/test_step5_evaluation.py::test_run_evaluation_passes_test_split_to_evaluate_overall
+PASSED tests/test_step5_evaluation.py::test_metrics_module_has_no_project_imports
+PASSED tests/test_step5_evaluation.py::test_evaluation_module_never_fits
+PASSED tests/test_step5_evaluation.py::test_real_overall_metrics_table
+============================= 23 passed in 3.31s ==============================
+```
