@@ -474,6 +474,10 @@ _APPROACH_STYLE = {
 }
 
 
+# Smallest vertical gap (in accuracy units) between two end-of-line labels.
+_LABEL_GAP = 0.022
+
+
 def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> None:
     """Save accuracy per eval year: one panel per classifier, one line per approach.
 
@@ -503,6 +507,7 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
     axes = fig.subplots(1, len(classifiers), sharey=True, squeeze=False)[0]
     for ax, name in zip(axes, classifiers):
         part = results[results["classifier"] == name]
+        end_labels: list[tuple[float, int]] = []
         for approach in APPROACH_ORDER:
             rows = part[part["approach"] == approach].sort_values("eval_year")
             if rows.empty:
@@ -510,11 +515,16 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
             color, marker = _APPROACH_STYLE[approach]
             ax.plot(rows["eval_year"], rows["accuracy"], color=color, marker=marker,
                     linewidth=2, markersize=7, label=approach)
-            # Direct label on the last year only (not on every point).
             last = rows.iloc[-1]
-            ax.annotate(f"{last['accuracy']:.3f}", (last["eval_year"], last["accuracy"]),
-                        textcoords="offset points", xytext=(8, -3), ha="left",
-                        fontsize=8, color="#333333")
+            end_labels.append((float(last["accuracy"]), int(last["eval_year"])))
+        # Direct labels on the last year only (not on every point), pushed
+        # apart so close values (e.g. 0.939 and 0.931) do not overlap.
+        placed: list[float] = []
+        for value, year in sorted(end_labels, reverse=True):
+            y_text = value if not placed else min(value, placed[-1] - _LABEL_GAP)
+            placed.append(y_text)
+            ax.text(year + 0.12, y_text, f"{value:.3f}", fontsize=8,
+                    color="#333333", ha="left", va="center")
         ax.axhline(0.5, color="#999999", linewidth=1, linestyle="--")
         ax.text(years[0], 0.49, "always one class (0.5)", fontsize=8,
                 color="#666666", ha="left", va="top")
@@ -526,10 +536,17 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
         ax.set_axisbelow(True)
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
-        ax.legend(frameon=False, loc="lower left", fontsize=8)
     axes[0].set_ylabel("Accuracy")
     axes[0].set_ylim(min(0.45, lowest - 0.03), 1.02)
     fig.suptitle(title, fontsize=10)
-    fig.tight_layout()
+    # One shared legend below the panels (colors are fixed per approach), so
+    # it never covers a line or the 0.5 reference text.
+    handles = {}
+    for ax in axes:
+        for handle, label in zip(*ax.get_legend_handles_labels()):
+            handles.setdefault(label, handle)
+    fig.legend(handles.values(), handles.keys(), loc="lower center",
+               ncol=len(handles), frameon=False, fontsize=9)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path, dpi=120)
     logger.info("Saved %s", path)

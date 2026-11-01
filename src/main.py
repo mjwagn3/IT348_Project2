@@ -2,8 +2,9 @@
 
 Runs the project steps in order. So far Step 1 (Prepare the Data),
 Step 2 (Handle Data Drift), Step 3 (Preprocess Data), Step 4 (Apply
-Machine Learning Classifiers), Step 5 (Evaluate Classifier Performance)
-and Step 6 (Test Data Prediction) are implemented.
+Machine Learning Classifiers), Step 5 (Evaluate Classifier Performance),
+Step 6 (Test Data Prediction) and Step 7 (Sustainable ML Approach) are
+implemented.
 
 Usage::
 
@@ -56,6 +57,17 @@ from src.preprocessing import (
     format_years,
     split_by_year,
     summarize_split,
+)
+from src.sustainable import (
+    RETRAIN_EXPANDING,
+    STATIC,
+    accuracy_gain_vs_static,
+    compare_approaches,
+    incremental_learning,
+    periodic_retraining,
+    plot_sustainable_accuracy,
+    static_evaluation,
+    summarize_timings,
 )
 
 logger = logging.getLogger(__name__)
@@ -156,10 +168,19 @@ def main(
     # The guard and the figure title use the years actually present in the
     # training rows (data_train_years), not the config constant (Step 6
     # review comment 1).
-    run_per_year_evaluation(
+    per_year = run_per_year_evaluation(
         models, test_df, results_dir, overall=overall,
         train_years=data_train_years,
     )
+
+    # --- Step 7: Sustainable ML Approach -------------------------------------
+    # Compare the never-updated models with periodic retraining (expanding
+    # and 3-year sliding window) and an incremental SGD learner, on each year
+    # 2017-2021. Every model scored on year Y has only seen years < Y. The
+    # Step 3-6 matrices and pipelines are no longer needed; free them first,
+    # because Step 7 builds its own per-year inputs from df.
+    del X_train, y_train, X_test, y_test, models, train_df, test_df
+    run_sustainable(df, results_dir, step6_per_year=per_year)
 
 
 # Rows per year for the year x year matrix. 3,000 is the size of the smallest
@@ -508,6 +529,109 @@ def _check_per_year_against_overall(per_year: pd.DataFrame, overall: pd.DataFram
                 f"!= Step 5 accuracy {float(pooled['accuracy']):.10f}"
             )
     logger.info("Step 6: per-year results add up to the Step 5 pooled results")
+
+
+# Sliding-window size for periodic retraining (approach retrain_window3).
+RETRAIN_WINDOW = 3
+
+
+def run_sustainable(
+    df: pd.DataFrame,
+    results_dir: Path,
+    step6_per_year: pd.DataFrame | None = None,
+    train_years: Sequence[int] = config.TRAIN_YEARS,
+    eval_years: Sequence[int] = config.TEST_YEARS,
+) -> pd.DataFrame:
+    """Step 7: never-updated vs. retrained vs. incremental models, per eval year.
+
+    Runs, for both classifiers from ``get_classifiers``: ``static_evaluation``
+    (fit once on ``train_years``), ``periodic_retraining`` with an expanding
+    window and with a ``RETRAIN_WINDOW``-year sliding window; and
+    ``incremental_learning`` (SGD ``partial_fit`` plus its frozen SGD
+    baseline). Writes ``step7_sustainable_results.csv`` (long),
+    ``step7_comparison.csv`` (accuracy, eval year x approach/classifier, plus
+    the mean), ``step7_gain_vs_static.csv``, ``step7_runtime.csv`` and
+    ``step7_accuracy_by_year.png`` to ``results_dir`` and returns the long
+    table.
+
+    If ``step6_per_year`` is given, the static accuracy of every Step 6
+    classifier must equal its Step 6 accuracy in every year (within 1e-9),
+    otherwise ``ValueError``: both steps fit the same pipeline on the same
+    rows, so a difference would mean they did not.
+    """
+    train_years = tuple(sorted(int(y) for y in train_years))
+    eval_years = tuple(sorted(int(y) for y in eval_years))
+    # Guards 1 and 8 up front; each approach also checks guard 8 before
+    # every single evaluation.
+    assert_disjoint_years(train_years, eval_years)
+    assert_train_before_test(train_years, eval_years)
+    classifiers = get_classifiers()
+    timings: list[dict] = []
+
+    # Each approach is timed as a whole (fits + predictions), and every fit
+    # is also recorded in ``timings`` for the per-approach cost table.
+    parts = []
+    runs = (
+        (STATIC, lambda: static_evaluation(
+            df, classifiers, train_years, eval_years, timings=timings)),
+        (RETRAIN_EXPANDING, lambda: periodic_retraining(
+            df, classifiers, eval_years, first_train_year=train_years[0],
+            timings=timings)),
+        (f"retrain_window{RETRAIN_WINDOW}", lambda: periodic_retraining(
+            df, classifiers, eval_years, first_train_year=train_years[0],
+            window=RETRAIN_WINDOW, timings=timings)),
+        ("incremental (+ static sgd)", lambda: incremental_learning(
+            df, train_years, eval_years, random_state=config.RANDOM_STATE,
+            timings=timings)),
+    )
+    for label, run in runs:
+        start = time.perf_counter()
+        parts.append(run())
+        logger.info("Step 7: %s done in %.1f s (wall clock, fits + predictions)",
+                    label, time.perf_counter() - start)
+    results = pd.concat(parts, ignore_index=True)
+    logger.info("Step 7 results:\n%s", results.round(4).to_string(index=False))
+
+    if step6_per_year is not None:
+        _check_static_against_step6(results, step6_per_year)
+
+    # Wide accuracy table, gain over the never-updated model, and fit cost.
+    comparison = compare_approaches(results)
+    gain = accuracy_gain_vs_static(results)
+    runtime = summarize_timings(timings)
+    logger.info("Step 7 accuracy by eval year:\n%s", comparison.round(4).to_string())
+    logger.info("Step 7 accuracy gain vs. static:\n%s",
+                gain.round(4).to_string(index=False))
+    logger.info("Step 7 fit cost per approach:\n%s",
+                runtime.round(2).to_string(index=False))
+
+    save_table(results, results_dir / "step7_sustainable_results.csv")
+    save_table(comparison.reset_index(), results_dir / "step7_comparison.csv")
+    save_table(gain, results_dir / "step7_gain_vs_static.csv")
+    save_table(runtime, results_dir / "step7_runtime.csv")
+    plot_sustainable_accuracy(
+        results,
+        results_dir / "step7_accuracy_by_year.png",
+        f"Accuracy per eval year: never updated (static, trained on "
+        f"{format_years(train_years)}) vs. retrained vs. incremental",
+    )
+    return results
+
+
+def _check_static_against_step6(results: pd.DataFrame, per_year: pd.DataFrame) -> None:
+    """Raise ``ValueError`` if a static Step 7 accuracy differs from Step 6."""
+    static = results[results["approach"] == STATIC].set_index(["classifier", "eval_year"])
+    for _, row in per_year.iterrows():
+        key = (row["classifier"], int(row["year"]))
+        if key not in static.index:
+            raise ValueError(f"Step 7 has no static row for {key}")
+        step7 = float(static.loc[key, "accuracy"])
+        if abs(step7 - float(row["accuracy"])) > _POOLED_ACCURACY_TOLERANCE:
+            raise ValueError(
+                f"Step 7 static accuracy {step7:.10f} for {key} != Step 6 "
+                f"accuracy {float(row['accuracy']):.10f}"
+            )
+    logger.info("Step 7: static accuracies equal the Step 6 per-year accuracies")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
