@@ -303,6 +303,22 @@ def run_training(
         model = pipeline.named_steps[MODEL_STEP]
         n_iter = getattr(model, "n_iter_", None)
         max_iter = getattr(model, "max_iter", None)
+
+        # Convergence check (review comment 1): if lbfgs used all max_iter
+        # iterations it stopped early, so warn loudly instead of relying on
+        # sklearn's ConvergenceWarning, which is easy to miss in the log.
+        # Steps 5-7 would otherwise use a non-converged model silently.
+        if n_iter is not None and max_iter is not None:
+            if int(max(n_iter)) >= int(max_iter):
+                logger.warning(
+                    "Step 4: %s did NOT converge (n_iter=%d reached max_iter=%d)",
+                    name, int(max(n_iter)), int(max_iter),
+                )
+            else:
+                logger.info(
+                    "Step 4: %s converged (n_iter=%d < max_iter=%d)",
+                    name, int(max(n_iter)), int(max_iter),
+                )
         rows.append({
             "classifier": name,
             "estimator": type(model).__name__,
