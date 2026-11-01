@@ -114,3 +114,75 @@ PASSED tests/test_step6_per_year.py::test_real_per_year_adds_up_to_step5_overall
 PASSED tests/test_step6_per_year.py::test_real_accuracy_by_year_table_matches_long_table
 ============================= 25 passed in 5.57s ==============================
 ```
+
+### Run 2: PASSED
+
+- Time: 2026-11-01T14:43:54-06:00
+- Commit: d63a1c1
+- Result: 25 passed in 5.80s
+- Files: test_step6_per_year.py
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\micha\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\micha\IT348_Project2
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collecting ... collected 25 items
+
+tests/test_step6_per_year.py::test_one_row_per_classifier_per_year PASSED [  4%]
+tests/test_step6_per_year.py::test_columns_are_the_planned_per_year_columns PASSED [  8%]
+tests/test_step6_per_year.py::test_rows_ordered_by_model_then_year PASSED [ 12%]
+tests/test_step6_per_year.py::test_years_equal_the_years_in_test_df_even_if_unordered PASSED [ 16%]
+tests/test_step6_per_year.py::test_n_rows_per_year_match_the_year_sizes PASSED [ 20%]
+tests/test_step6_per_year.py::test_all_metric_values_are_between_0_and_1 PASSED [ 24%]
+tests/test_step6_per_year.py::test_each_row_equals_compute_metrics_on_that_year_alone PASSED [ 28%]
+tests/test_step6_per_year.py::test_drifted_year_scores_lower_than_undrifted_year PASSED [ 32%]
+tests/test_step6_per_year.py::test_malware_is_the_positive_class_per_year PASSED [ 36%]
+tests/test_step6_per_year.py::test_metadata_columns_are_not_passed_as_features PASSED [ 40%]
+tests/test_step6_per_year.py::test_predict_called_once_per_year_with_that_years_rows_only PASSED [ 44%]
+tests/test_step6_per_year.py::test_evaluate_per_year_does_not_fit PASSED [ 48%]
+tests/test_step6_per_year.py::test_scaler_state_unchanged_after_evaluation PASSED [ 52%]
+tests/test_step6_per_year.py::test_frame_with_a_training_year_gets_a_row_for_it PASSED [ 56%]
+tests/test_step6_per_year.py::test_run_per_year_evaluation_rejects_training_years PASSED [ 60%]
+tests/test_step6_per_year.py::test_run_per_year_evaluation_writes_outputs_for_test_years PASSED [ 64%]
+tests/test_step6_per_year.py::test_run_per_year_evaluation_checks_against_step5_overall PASSED [ 68%]
+tests/test_step6_per_year.py::test_main_scores_exactly_the_test_years PASSED [ 72%]
+tests/test_step6_per_year.py::test_evaluate_per_year_rejects_bad_input PASSED [ 76%]
+tests/test_step6_per_year.py::test_accuracy_by_year_table_shape_and_values PASSED [ 80%]
+tests/test_step6_per_year.py::test_accuracy_by_year_table_rejects_duplicates_and_missing_columns PASSED [ 84%]
+tests/test_step6_per_year.py::test_real_per_year_one_entry_per_test_year_per_classifier PASSED [ 88%]
+tests/test_step6_per_year.py::test_real_per_year_metrics_in_unit_interval PASSED [ 92%]
+tests/test_step6_per_year.py::test_real_per_year_adds_up_to_step5_overall PASSED [ 96%]
+tests/test_step6_per_year.py::test_real_accuracy_by_year_table_matches_long_table PASSED [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_step6_per_year.py::test_one_row_per_classifier_per_year
+PASSED tests/test_step6_per_year.py::test_columns_are_the_planned_per_year_columns
+PASSED tests/test_step6_per_year.py::test_rows_ordered_by_model_then_year
+PASSED tests/test_step6_per_year.py::test_years_equal_the_years_in_test_df_even_if_unordered
+PASSED tests/test_step6_per_year.py::test_n_rows_per_year_match_the_year_sizes
+PASSED tests/test_step6_per_year.py::test_all_metric_values_are_between_0_and_1
+PASSED tests/test_step6_per_year.py::test_each_row_equals_compute_metrics_on_that_year_alone
+PASSED tests/test_step6_per_year.py::test_drifted_year_scores_lower_than_undrifted_year
+PASSED tests/test_step6_per_year.py::test_malware_is_the_positive_class_per_year
+PASSED tests/test_step6_per_year.py::test_metadata_columns_are_not_passed_as_features
+PASSED tests/test_step6_per_year.py::test_predict_called_once_per_year_with_that_years_rows_only
+PASSED tests/test_step6_per_year.py::test_evaluate_per_year_does_not_fit
+PASSED tests/test_step6_per_year.py::test_scaler_state_unchanged_after_evaluation
+PASSED tests/test_step6_per_year.py::test_frame_with_a_training_year_gets_a_row_for_it
+PASSED tests/test_step6_per_year.py::test_run_per_year_evaluation_rejects_training_years
+PASSED tests/test_step6_per_year.py::test_run_per_year_evaluation_writes_outputs_for_test_years
+PASSED tests/test_step6_per_year.py::test_run_per_year_evaluation_checks_against_step5_overall
+PASSED tests/test_step6_per_year.py::test_main_scores_exactly_the_test_years
+PASSED tests/test_step6_per_year.py::test_evaluate_per_year_rejects_bad_input
+PASSED tests/test_step6_per_year.py::test_accuracy_by_year_table_shape_and_values
+PASSED tests/test_step6_per_year.py::test_accuracy_by_year_table_rejects_duplicates_and_missing_columns
+PASSED tests/test_step6_per_year.py::test_real_per_year_one_entry_per_test_year_per_classifier
+PASSED tests/test_step6_per_year.py::test_real_per_year_metrics_in_unit_interval
+PASSED tests/test_step6_per_year.py::test_real_per_year_adds_up_to_step5_overall
+PASSED tests/test_step6_per_year.py::test_real_accuracy_by_year_table_matches_long_table
+============================= 25 passed in 5.80s ==============================
+```
