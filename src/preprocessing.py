@@ -192,6 +192,28 @@ def split_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     return X, y.copy()
 
 
+def assert_same_columns(X_train: pd.DataFrame, X_test: pd.DataFrame) -> None:
+    """Check that two feature matrices have the same columns in the same order.
+
+    Raises:
+        ValueError: if the column names or their order differ; the message
+            gives the counts and the first position where they differ.
+    """
+    train_cols = list(X_train.columns)
+    test_cols = list(X_test.columns)
+    if train_cols == test_cols:
+        return
+    first = next(
+        (i for i, (a, b) in enumerate(zip(train_cols, test_cols)) if a != b),
+        min(len(train_cols), len(test_cols)),
+    )
+    raise ValueError(
+        "X_train and X_test must have the same feature columns in the same "
+        f"order: {len(train_cols)} vs. {len(test_cols)} columns, first "
+        f"difference at position {first}"
+    )
+
+
 def build_model_inputs(
     train_df: pd.DataFrame,
     test_df: pd.DataFrame,
@@ -203,10 +225,17 @@ def build_model_inputs(
     steps instead of being rebuilt (review comment 1).
 
     Raises:
-        ValueError: from ``split_features_target`` (see there).
+        ValueError: from ``split_features_target`` (see there), or if
+            ``X_train`` and ``X_test`` do not have the same columns in the
+            same order (``assert_same_columns``).
     """
     X_train, y_train = split_features_target(train_df)
     X_test, y_test = split_features_target(test_df)
+    # The model is applied to the test rows column by column, so both parts
+    # must have the same feature columns in the same order. This holds when
+    # both come from one frame, but later steps build X from other slices,
+    # so it is checked explicitly and fails early (review comment 3).
+    assert_same_columns(X_train, X_test)
     logger.info(
         "Model inputs: X_train %s (%s), y_train %s; X_test %s (%s), y_test %s",
         X_train.shape, X_train.dtypes.iloc[0], y_train.shape,
