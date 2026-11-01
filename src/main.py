@@ -598,6 +598,9 @@ def run_sustainable(
     results = pd.concat(parts, ignore_index=True)
     logger.info("Step 7 results:\n%s", results.round(4).to_string(index=False))
 
+    # Save the long table first (review comment 4): if the Step 6 check below
+    # fails, the results of the ~4 minute run are still on disk to debug.
+    save_table(results, results_dir / "step7_sustainable_results.csv")
     if step6_per_year is not None:
         _check_static_against_step6(results, step6_per_year)
 
@@ -611,7 +614,6 @@ def run_sustainable(
     logger.info("Step 7 fit cost per approach:\n%s",
                 runtime.round(2).to_string(index=False))
 
-    save_table(results, results_dir / "step7_sustainable_results.csv")
     save_table(comparison.reset_index(), results_dir / "step7_comparison.csv")
     save_table(gain, results_dir / "step7_gain_vs_static.csv")
     save_table(runtime, results_dir / "step7_runtime.csv")
