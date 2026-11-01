@@ -1,7 +1,8 @@
 """Entry point: ``python -m src.main``.
 
 Runs the project steps in order. So far Step 1 (Prepare the Data),
-Step 2 (Handle Data Drift) and Step 3 (Preprocess Data) are implemented.
+Step 2 (Handle Data Drift), Step 3 (Preprocess Data) and Step 4 (Apply
+Machine Learning Classifiers) are implemented.
 
 Usage::
 
@@ -17,6 +18,7 @@ import time
 from pathlib import Path
 
 import pandas as pd
+from sklearn.pipeline import Pipeline
 
 from src import config
 from src.data_loading import (
@@ -34,9 +36,13 @@ from src.drift import (
     tested_feature_mask,
     top_drifting_features,
 )
+from src.models import get_classifiers, train_classifiers
 from src.preprocessing import (
+    MODEL_STEP,
+    SCALER_STEP,
     assert_disjoint_years,
     build_model_inputs,
+    format_years,
     split_by_year,
     summarize_split,
 )
@@ -106,6 +112,16 @@ def main(
     # and that y is 0/1. Step 4 trains on X_train/y_train; the test parts
     # are reused by Steps 5-6 instead of being cast again (review comment 1).
     X_train, y_train, X_test, y_test = build_model_inputs(train_df, test_df)
+
+    # --- Step 4: Apply Machine Learning Classifiers --------------------------
+    # Train Logistic Regression and Random Forest, each in its own
+    # StandardScaler + model Pipeline, on the training years only (guard 1 is
+    # re-checked first). The fitted pipelines stay in memory for Steps 5-6.
+    assert_disjoint_years(config.TRAIN_YEARS, config.TEST_YEARS)
+    models = run_training(
+        X_train, y_train, results_dir, train_years=config.TRAIN_YEARS
+    )
+    logger.info("Step 4: %d fitted pipelines ready: %s", len(models), list(models))
 
 
 
@@ -256,6 +272,58 @@ def run_preprocessing(
     summary.to_csv(summary_path, index=False)
     logger.info("Saved %s", summary_path)
     return train_df, test_df
+
+
+def run_training(
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    results_dir: Path,
+    train_years: tuple[int, ...] = config.TRAIN_YEARS,
+) -> dict[str, Pipeline]:
+    """Step 4: train every classifier from ``get_classifiers`` on the training rows.
+
+    Each classifier is fitted with ``train_classifiers`` (one at a time, so
+    its fit time can be recorded). Writes ``step4_training_summary.csv`` to
+    ``results_dir`` (one row per classifier: training years, rows, features,
+    fit time, scaler rows seen, iterations for Logistic Regression) and
+    returns the fitted pipelines keyed by classifier name.
+    """
+    models: dict[str, Pipeline] = {}
+    rows = []
+    for name, classifier in get_classifiers().items():
+        # Fit this classifier's own pipeline on the training rows only.
+        start = time.perf_counter()
+        models.update(train_classifiers({name: classifier}, X_train, y_train))
+        fit_seconds = time.perf_counter() - start
+
+        # Record what was fitted: the scaler must have seen exactly the
+        # training rows, and Logistic Regression's iteration count shows
+        # whether lbfgs converged before max_iter.
+        pipeline = models[name]
+        model = pipeline.named_steps[MODEL_STEP]
+        n_iter = getattr(model, "n_iter_", None)
+        max_iter = getattr(model, "max_iter", None)
+        rows.append({
+            "classifier": name,
+            "estimator": type(model).__name__,
+            "train_years": format_years(train_years),
+            "n_rows": int(X_train.shape[0]),
+            "n_features": int(X_train.shape[1]),
+            "scaler_n_samples_seen": int(pipeline.named_steps[SCALER_STEP].n_samples_seen_),
+            "fit_seconds": round(fit_seconds, 2),
+            "n_iter": int(max(n_iter)) if n_iter is not None else None,
+            "max_iter": max_iter,
+        })
+
+    summary = pd.DataFrame(rows)
+    # Nullable integers: only Logistic Regression has iteration counts.
+    summary[["n_iter", "max_iter"]] = summary[["n_iter", "max_iter"]].astype("Int64")
+    logger.info("Step 4 training summary:\n%s", summary.to_string(index=False))
+    results_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = results_dir / "step4_training_summary.csv"
+    summary.to_csv(summary_path, index=False)
+    logger.info("Saved %s", summary_path)
+    return models
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
