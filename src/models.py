@@ -36,6 +36,11 @@ LOGISTIC_REGRESSION = "logistic_regression"
 RANDOM_FOREST = "random_forest"
 DUMMY = "dummy"
 
+# Name of the attribute that train_classifiers sets on every fitted pipeline:
+# the wall-clock seconds of its fit (scaler + model). It is measured once,
+# so the log and the Step 4 summary CSV report the same number.
+FIT_SECONDS_ATTR = "fit_seconds_"
+
 
 def get_classifiers(
     random_state: int = RANDOM_STATE,
@@ -83,7 +88,9 @@ def train_classifiers(
     Each classifier is cloned into a new pipeline (``make_pipeline``), so the
     estimators in ``classifiers`` stay unfitted and no two pipelines share a
     scaler. ``fit`` is called only with ``X_train``/``y_train`` (leakage
-    guard 3). The fit time of each pipeline is logged.
+    guard 3). The fit time of each pipeline is measured once, logged, and
+    attached to the pipeline as ``FIT_SECONDS_ATTR`` (``fit_seconds_``), so
+    callers can report it without timing the fit again.
 
     Returns:
         The fitted pipelines, keyed by the same names as ``classifiers``.
@@ -111,5 +118,6 @@ def train_classifiers(
             "Step 4: trained %s on %d rows x %d features in %.1f s",
             name, X_train.shape[0], X_train.shape[1], elapsed,
         )
+        setattr(pipeline, FIT_SECONDS_ATTR, elapsed)
         fitted[name] = pipeline
     return fitted

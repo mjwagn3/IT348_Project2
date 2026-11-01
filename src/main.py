@@ -36,7 +36,7 @@ from src.drift import (
     tested_feature_mask,
     top_drifting_features,
 )
-from src.models import get_classifiers, train_classifiers
+from src.models import FIT_SECONDS_ATTR, get_classifiers, train_classifiers
 from src.preprocessing import (
     MODEL_STEP,
     SCALER_STEP,
@@ -292,9 +292,10 @@ def run_training(
 ) -> dict[str, Pipeline]:
     """Step 4: train every classifier from ``get_classifiers`` on the training rows.
 
-    Each classifier is fitted with ``train_classifiers`` (one at a time, so
-    its fit time can be recorded). Writes ``step4_training_summary.csv`` to
-    ``results_dir`` (one row per classifier: training years, rows, features,
+    All classifiers are fitted in one ``train_classifiers`` call, which times
+    each fit once and attaches it to the pipeline (``FIT_SECONDS_ATTR``); the
+    CSV ``fit_seconds`` is that same value (review comment 3). Writes
+    ``step4_training_summary.csv`` to ``results_dir`` (one row per classifier: training years, rows, features,
     fit time, scaler rows seen, iterations for Logistic Regression) and
     returns the fitted pipelines keyed by classifier name.
 
@@ -302,18 +303,16 @@ def run_training(
     ``year`` column), so it must describe the rows in ``X_train``; ``main``
     derives it from the ``year`` column of the training rows.
     """
-    models: dict[str, Pipeline] = {}
-    rows = []
-    for name, classifier in get_classifiers().items():
-        # Fit this classifier's own pipeline on the training rows only.
-        start = time.perf_counter()
-        models.update(train_classifiers({name: classifier}, X_train, y_train))
-        fit_seconds = time.perf_counter() - start
+    # Fit every classifier's own pipeline on the training rows only, in one
+    # call; train_classifiers times each fit once (review comment 3).
+    models = train_classifiers(get_classifiers(), X_train, y_train)
 
+    rows = []
+    for name, pipeline in models.items():
         # Record what was fitted: the scaler must have seen exactly the
         # training rows, and Logistic Regression's iteration count shows
         # whether lbfgs converged before max_iter.
-        pipeline = models[name]
+        fit_seconds = getattr(pipeline, FIT_SECONDS_ATTR)
         model = pipeline.named_steps[MODEL_STEP]
         n_iter = getattr(model, "n_iter_", None)
         max_iter = getattr(model, "max_iter", None)
