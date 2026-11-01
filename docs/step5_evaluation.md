@@ -41,7 +41,7 @@ For reference, a classifier that always predicts one class would get accuracy 0.
 | `logistic_regression` | 0.9826 | 0.8366 | 0.1460 |
 | `random_forest` | 0.9969 | 0.8746 | 0.1223 |
 
-The training accuracy is measured on the same rows the models were fitted on, so it is an optimistic upper bound and is only logged, not saved. It is still a useful reference. Both models lose **12–15 accuracy points** on the later years. Step 2 found that the API-call distributions drift away from 2014–2016, and this drop is consistent with that, although the pooled number cannot show *which* years are hardest. That is Step 6.
+The training accuracy is measured on the same rows the models were fitted on, so it is usually optimistic (but not guaranteed to be higher than the test accuracy). It is only logged, not saved. It is still a useful reference. Both models lose **12–15 accuracy points** on the later years. Step 2 found that the API-call distributions drift away from 2014–2016, and this drop is consistent with that, although the pooled number cannot show *which* years are hardest. That is Step 6.
 
 ## Error analysis
 
@@ -77,3 +77,15 @@ The training accuracy is measured on the same rows the models were fitted on, so
 ## Tests
 
 The existing test suite (`python -m pytest tests/ -q`) passes after this step: 214 passed, 1 skipped. The Step 5 tests themselves are written separately by the tester (`tests/test_step5_evaluation.py`, `tests/step5_test_log.md`).
+
+## Fixes after review
+
+`reviews/step5_review.md` had four Low comments. The student accepted 1, 2 and 4 and rejected 3 (a blank-line style nit), so 3 was not applied. Each accepted fix has its own commit:
+
+| Comment | Fix | Commit |
+|---------|-----|--------|
+| 1 | `src/metrics.py`: new `_check_labels`, called by `compute_metrics` and `confusion_counts`. It raises `ValueError` if `y_true` or `y_pred` holds a label outside {0, 1}, instead of letting `confusion_matrix(labels=[0, 1])` silently drop those rows. | `68a3a3d` |
+| 2 | `src/main.py`, `run_evaluation`: the training accuracy is now `compute_metrics(y_train, pipeline.predict(X_train))["accuracy"]`, so it gets the same length and label checks. The comment (and this report) no longer call it an upper bound. | `2d7a4e6` |
+| 4 | `src/main.py`, `run_evaluation`: `models` is typed `Mapping[str, Pipeline]`, matching `evaluate_overall` and PLAN.md. | `9934ef8` |
+
+No function signature (other than the type hint in comment 4) or output CSV column changed. After the fixes, `python -m src.main --skip-drift` gives the same numbers as above (training accuracy 0.9826 / 0.9969; test accuracy 0.8366 / 0.8746), and `python -m pytest tests/ -q` gives 237 passed, 1 skipped.
