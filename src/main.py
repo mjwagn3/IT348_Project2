@@ -62,6 +62,7 @@ from src.sustainable import (
     RETRAIN_EXPANDING,
     STATIC,
     accuracy_gain_vs_static,
+    check_consecutive_years,
     compare_approaches,
     incremental_learning,
     periodic_retraining,
@@ -565,6 +566,11 @@ def run_sustainable(
     # every single evaluation.
     assert_disjoint_years(train_years, eval_years)
     assert_train_before_test(train_years, eval_years)
+    # Review comment 1: periodic retraining uses range(first_train_year, Y)
+    # and the incremental learner only learns from scored years, so a gap in
+    # the years would make the approaches see different data. Fail early.
+    check_consecutive_years(train_years, train_years[0], "train_years")
+    check_consecutive_years(eval_years, train_years[-1] + 1, "eval_years")
     classifiers = get_classifiers()
     timings: list[dict] = []
 

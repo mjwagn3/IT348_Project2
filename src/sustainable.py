@@ -172,6 +172,23 @@ def _check_eval_years(eval_years: Sequence[int]) -> list[int]:
     return years
 
 
+def check_consecutive_years(years: Sequence[int], first: int, name: str) -> None:
+    """Raise ``ValueError`` unless ``years`` is ``first, first+1, ...`` with no gap.
+
+    Used for the incremental learner (review comment 1): it only learns from
+    the eval years it has scored, so a gap (e.g. eval years 2018 and 2020
+    after 2014-2016) would hide 2017 and 2019 from it while the retrained
+    models see them, and the comparison would no longer be fair.
+    """
+    ordered = sorted(int(y) for y in years)
+    expected = list(range(int(first), int(first) + len(ordered)))
+    if ordered != expected:
+        raise ValueError(
+            f"{name} must be consecutive years starting at {int(first)} "
+            f"(expected {expected}, got {ordered})"
+        )
+
+
 # --- Approaches --------------------------------------------------------------
 
 def static_evaluation(
@@ -312,8 +329,9 @@ def incremental_learning(
         year each, with ``RESULT_COLUMNS``.
 
     Raises:
-        ValueError: if a year list is empty, a year has no rows, or guard 8
-            fails for an eval year.
+        ValueError: if a year list is empty, a year has no rows, guard 8
+            fails for an eval year, or the initial and eval years are not
+            one consecutive sequence of years (no gap).
     """
     initial = sorted({int(y) for y in initial_train_years})
     evals = _check_eval_years(eval_years)
@@ -321,6 +339,10 @@ def incremental_learning(
         raise ValueError("initial_train_years must not be empty")
     for year in evals:
         assert_trained_before(initial, year)
+    # The learner only learns from years it has scored, so the initial years
+    # and the eval years must form one gap-free sequence (review comment 1).
+    check_consecutive_years(initial, initial[0], "initial_train_years")
+    check_consecutive_years(evals, initial[-1] + 1, "eval_years")
 
     inputs = _year_inputs(df, [*initial, *evals])
     rng = np.random.default_rng(random_state)
