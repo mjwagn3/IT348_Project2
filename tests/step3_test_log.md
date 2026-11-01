@@ -138,3 +138,93 @@ PASSED tests/test_step3_preprocessing.py::test_real_train_and_test_identical_col
 PASSED tests/test_step3_preprocessing.py::test_real_scaler_fit_on_training_years_only
 ============================= 34 passed in 27.84s =============================
 ```
+
+### Run 2: PASSED
+
+- Time: 2026-11-01T13:40:31-06:00
+- Commit: d380061
+- Result: 34 passed in 27.38s
+- Files: test_step3_preprocessing.py
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\micha\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\micha\IT348_Project2
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collecting ... collected 34 items
+
+tests/test_step3_preprocessing.py::test_assert_disjoint_years_accepts_disjoint_sets PASSED [  2%]
+tests/test_step3_preprocessing.py::test_assert_disjoint_years_raises_on_overlap PASSED [  5%]
+tests/test_step3_preprocessing.py::test_assert_disjoint_years_raises_on_empty_set[train0-test0] PASSED [  8%]
+tests/test_step3_preprocessing.py::test_assert_disjoint_years_raises_on_empty_set[train1-test1] PASSED [ 11%]
+tests/test_step3_preprocessing.py::test_split_by_year_parts_hold_only_their_own_years PASSED [ 14%]
+tests/test_step3_preprocessing.py::test_split_by_year_train_and_test_share_no_years_or_rows PASSED [ 17%]
+tests/test_step3_preprocessing.py::test_split_by_year_keeps_row_order_and_is_deterministic PASSED [ 20%]
+tests/test_step3_preprocessing.py::test_split_by_year_raises_on_overlapping_years PASSED [ 23%]
+tests/test_step3_preprocessing.py::test_split_by_year_raises_when_requested_year_has_no_rows PASSED [ 26%]
+tests/test_step3_preprocessing.py::test_split_by_year_leaves_out_years_in_neither_set PASSED [ 29%]
+tests/test_step3_preprocessing.py::test_split_by_year_raises_without_year_column PASSED [ 32%]
+tests/test_step3_preprocessing.py::test_split_features_target_never_returns_apkname PASSED [ 35%]
+tests/test_step3_preprocessing.py::test_split_features_target_excludes_metadata_and_uses_float32 PASSED [ 38%]
+tests/test_step3_preprocessing.py::test_split_features_target_raises_on_missing_label PASSED [ 41%]
+tests/test_step3_preprocessing.py::test_split_features_target_raises_on_non_binary_label PASSED [ 44%]
+tests/test_step3_preprocessing.py::test_train_and_test_have_identical_columns_in_same_order PASSED [ 47%]
+tests/test_step3_preprocessing.py::test_make_pipeline_has_scaler_then_model_steps PASSED [ 50%]
+tests/test_step3_preprocessing.py::test_make_pipeline_returns_independent_unfitted_steps PASSED [ 52%]
+tests/test_step3_preprocessing.py::test_scaler_statistics_equal_training_only_values PASSED [ 55%]
+tests/test_step3_preprocessing.py::test_scaled_training_columns_have_mean_near_zero_and_unit_std PASSED [ 58%]
+tests/test_step3_preprocessing.py::test_test_data_is_transformed_not_refit PASSED [ 61%]
+tests/test_step3_preprocessing.py::test_src_has_no_random_split_or_shuffle PASSED [ 64%]
+tests/test_step3_preprocessing.py::test_format_years[years0-2014-2016] PASSED [ 67%]
+tests/test_step3_preprocessing.py::test_format_years[years1-2014,2016] PASSED [ 70%]
+tests/test_step3_preprocessing.py::test_format_years[years2-2017] PASSED [ 73%]
+tests/test_step3_preprocessing.py::test_format_years_raises_on_empty PASSED [ 76%]
+tests/test_step3_preprocessing.py::test_summarize_split_columns_and_counts PASSED [ 79%]
+tests/test_step3_preprocessing.py::test_run_preprocessing_writes_summary_and_keeps_metadata PASSED [ 82%]
+tests/test_step3_preprocessing.py::test_real_default_split_years PASSED  [ 85%]
+tests/test_step3_preprocessing.py::test_real_split_shapes_and_rows_per_year PASSED [ 88%]
+tests/test_step3_preprocessing.py::test_real_split_no_shared_years_or_rows PASSED [ 91%]
+tests/test_step3_preprocessing.py::test_real_split_each_part_and_year_class_balanced PASSED [ 94%]
+tests/test_step3_preprocessing.py::test_real_train_and_test_identical_columns PASSED [ 97%]
+tests/test_step3_preprocessing.py::test_real_scaler_fit_on_training_years_only PASSED [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_step3_preprocessing.py::test_assert_disjoint_years_accepts_disjoint_sets
+PASSED tests/test_step3_preprocessing.py::test_assert_disjoint_years_raises_on_overlap
+PASSED tests/test_step3_preprocessing.py::test_assert_disjoint_years_raises_on_empty_set[train0-test0]
+PASSED tests/test_step3_preprocessing.py::test_assert_disjoint_years_raises_on_empty_set[train1-test1]
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_parts_hold_only_their_own_years
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_train_and_test_share_no_years_or_rows
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_keeps_row_order_and_is_deterministic
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_raises_on_overlapping_years
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_raises_when_requested_year_has_no_rows
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_leaves_out_years_in_neither_set
+PASSED tests/test_step3_preprocessing.py::test_split_by_year_raises_without_year_column
+PASSED tests/test_step3_preprocessing.py::test_split_features_target_never_returns_apkname
+PASSED tests/test_step3_preprocessing.py::test_split_features_target_excludes_metadata_and_uses_float32
+PASSED tests/test_step3_preprocessing.py::test_split_features_target_raises_on_missing_label
+PASSED tests/test_step3_preprocessing.py::test_split_features_target_raises_on_non_binary_label
+PASSED tests/test_step3_preprocessing.py::test_train_and_test_have_identical_columns_in_same_order
+PASSED tests/test_step3_preprocessing.py::test_make_pipeline_has_scaler_then_model_steps
+PASSED tests/test_step3_preprocessing.py::test_make_pipeline_returns_independent_unfitted_steps
+PASSED tests/test_step3_preprocessing.py::test_scaler_statistics_equal_training_only_values
+PASSED tests/test_step3_preprocessing.py::test_scaled_training_columns_have_mean_near_zero_and_unit_std
+PASSED tests/test_step3_preprocessing.py::test_test_data_is_transformed_not_refit
+PASSED tests/test_step3_preprocessing.py::test_src_has_no_random_split_or_shuffle
+PASSED tests/test_step3_preprocessing.py::test_format_years[years0-2014-2016]
+PASSED tests/test_step3_preprocessing.py::test_format_years[years1-2014,2016]
+PASSED tests/test_step3_preprocessing.py::test_format_years[years2-2017]
+PASSED tests/test_step3_preprocessing.py::test_format_years_raises_on_empty
+PASSED tests/test_step3_preprocessing.py::test_summarize_split_columns_and_counts
+PASSED tests/test_step3_preprocessing.py::test_run_preprocessing_writes_summary_and_keeps_metadata
+PASSED tests/test_step3_preprocessing.py::test_real_default_split_years
+PASSED tests/test_step3_preprocessing.py::test_real_split_shapes_and_rows_per_year
+PASSED tests/test_step3_preprocessing.py::test_real_split_no_shared_years_or_rows
+PASSED tests/test_step3_preprocessing.py::test_real_split_each_part_and_year_class_balanced
+PASSED tests/test_step3_preprocessing.py::test_real_train_and_test_identical_columns
+PASSED tests/test_step3_preprocessing.py::test_real_scaler_fit_on_training_years_only
+============================= 34 passed in 27.38s =============================
+```
