@@ -27,7 +27,9 @@ One row per comment above, with the same number. Decision is Accepted or Rejecte
 
 | # | Decision | Reason | Fixed in commit |
 | --- | --- | --- | --- |
-| 1 | Accepted | Step 7 retrains Logistic Regression on other year windows where it might not converge; a warning plus a `converged` column in the summary CSV makes that visible. | |
-| 2 | Accepted | Leakage is the core risk in this project, so the overlap check must use the `year` column of the actual train and test data, not two config constants. | |
-| 3 | Accepted | Time each fit once so the log and the summary CSV report the same number. | |
+| 1 | Accepted | Step 7 retrains Logistic Regression on other year windows where it might not converge; a warning plus a `converged` column in the summary CSV makes that visible. | 63ffe2f |
+| 2 | Accepted | Leakage is the core risk in this project, so the overlap check must use the `year` column of the actual train and test data, not two config constants. | 62cf5c7 |
+| 3 | Accepted | Time each fit once so the log and the summary CSV report the same number. | 345c1d5 |
 | 4 | Rejected | Style nit only (same as Step 3 comment 4); `src/main.py` is edited again in Step 5. | – |
+
+_Note on comment 1 (student, 2026-11-01): the builder implemented the logged warning but not the extra `converged` CSV column, because `test_run_training_writes_summary` checks the exact column list. Accepted as is: the warning plus the existing `n_iter` and `max_iter` columns already show convergence._
