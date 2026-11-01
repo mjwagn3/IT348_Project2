@@ -482,6 +482,16 @@ def run_per_year_evaluation(
 
 def _check_per_year_against_overall(per_year: pd.DataFrame, overall: pd.DataFrame) -> None:
     """Raise ``ValueError`` if the per-year rows do not add up to the Step 5 rows."""
+    # Both tables must list the same classifiers (review comment 3); the
+    # loop below only visits the classifiers in the Step 5 table.
+    per_year_names = set(per_year["classifier"])
+    overall_names = set(overall["classifier"])
+    if per_year_names != overall_names:
+        raise ValueError(
+            "Step 6 and Step 5 list different classifiers: only in Step 6 "
+            f"{sorted(per_year_names - overall_names)}, only in Step 5 "
+            f"{sorted(overall_names - per_year_names)}"
+        )
     for _, pooled in overall.iterrows():
         name = pooled["classifier"]
         rows = per_year[per_year["classifier"] == name]
