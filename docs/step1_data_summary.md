@@ -72,11 +72,12 @@ The classes are balanced in every year.
 
 ## Fixes after review
 
-The accepted findings in `reviews/step1_review.md` were fixed (R4 was rejected, so it was not applied):
+The accepted findings in `reviews/step1_review.md` were fixed (R4 was first rejected, then accepted in the lead's decision log revision, and applied afterwards):
 
 - **R1:** added `validate_dataset(df)` in `src/data_loading.py`, called from `main` right after loading. It raises `ValueError`, listing every mismatch, if the years differ from `ALL_YEARS`, if a year does not have exactly one benign and one malware file, if a file's row count differs from `EXPECTED_ROWS_PER_FILE[year]`, or if the feature count is not `N_FEATURES`. On the real data it passes and logs `Dataset validated: years 2014-2021, 2 files per year, expected row counts, 1848 features`.
 - **R2:** `load_dataset` now raises `ValueError` for any file whose year (from its name) is not in `ALL_YEARS`, before any file is read. `parse_file_name` is unchanged.
 - **R3:** `get_feature_columns` now excludes `ID_COLUMN` (`apkname`) as well as `META_COLUMNS`. This does not change the result on loaded data.
+- **R4:** `load_dataset` now converts `source_file` to a `category` dtype right after `pd.concat` (16 categories for 99,000 rows). The combined DataFrame memory in the `main` log went from 739.7 MB to 732.2 MB (`memory_usage(deep=True)`); `python -m src.main` and `python -m pytest tests/ -q` (155 passed, 4 skipped) still pass.
 
 After the fixes, `python -m src.main` succeeds (about 22 s, same per-year table as above), and `python -m pytest tests/ -q` gives 47 passed.
 

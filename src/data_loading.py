@@ -161,6 +161,7 @@ def load_dataset(data_dir: Path) -> pd.DataFrame:
     """Load every CSV file in ``data_dir`` and combine them into one DataFrame.
 
     Files are processed in sorted name order, and rows keep that order.
+    The ``source_file`` column is returned as a ``category`` dtype.
 
     Raises:
         ValueError: if a file's year (from its name) is not in ``ALL_YEARS``,
@@ -188,6 +189,11 @@ def load_dataset(data_dir: Path) -> pd.DataFrame:
 
     # 4. Combine all files into one dataset, one row per app.
     combined = pd.concat(list(frames.values()), ignore_index=True)
+
+    # 5. Store source_file as a category (review R4): 16 distinct names for
+    #    ~99k rows. Done after concat, because concatenating categoricals with
+    #    different categories would fall back to a plain string column.
+    combined[SOURCE_FILE_COLUMN] = combined[SOURCE_FILE_COLUMN].astype("category")
     logger.info("Combined dataset shape: %s", combined.shape)
     return combined
 
