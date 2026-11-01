@@ -95,13 +95,22 @@ def split_by_year(
 
     Raises:
         ValueError: if the years overlap or a set is empty (guard 1), if
-            ``df`` has no ``year`` column, if a requested year has no rows,
+            ``df`` has no ``year`` column, if the index of ``df`` is not
+            unique, if a requested year has no rows,
             or if a part contains a year it should not (guard 2).
     """
     # 1. Guard 1: the two sets of years must be disjoint and non-empty.
     assert_disjoint_years(train_years, test_years)
     if YEAR_COLUMN not in df.columns:
         raise ValueError(f"df has no {YEAR_COLUMN!r} column")
+    # The index-overlap check below needs a unique index; with duplicate
+    # labels it would report shared rows even when no row is shared, so a
+    # non-unique index gets its own clear error (review comment 5).
+    if not df.index.is_unique:
+        raise ValueError(
+            "df index must be unique (e.g. use pd.concat(..., ignore_index=True) "
+            "or df.reset_index(drop=True))"
+        )
     train_set = sorted({int(y) for y in train_years})
     test_set = sorted({int(y) for y in test_years})
 
