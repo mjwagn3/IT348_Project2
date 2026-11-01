@@ -26,3 +26,8 @@ One row per comment above, with the same number. Decision is Accepted or Rejecte
 
 | # | Decision | Reason | Fixed in commit |
 | --- | --- | --- | --- |
+| 1 | Accepted | Building float32 X/y only to log shapes and then rebuilding them doubles a ~730 MB cast and raises peak memory, against the AGENTS.md memory note. Build X/y once in Step 3 and return them for Step 4. | |
+| 2 | Accepted | A guard that can never fail overstates what is checked. Reword the comment (exclusion happens in `get_feature_columns`) and add a check that can fail: every feature column must be numeric. | |
+| 3 | Accepted | One line that makes the "same columns, same order" guarantee explicit and fails early with a clear message before Steps 6-7 use other slices. | |
+| 4 | Rejected | `train_df`/`test_df` are placeholders that Step 4 will consume, and the blank lines are a style nit; changing them now would be rewritten in Step 4 anyway. | – |
+| 5 | Accepted | Cheap: check `df.index.is_unique` first and raise a clear "index must be unique" error, so a non-unique index is not reported as leakage. | |
