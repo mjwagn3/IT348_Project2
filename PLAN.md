@@ -351,6 +351,14 @@ results/               # created at runtime, gitignored
 
 **Done when:** The comparison tables come from a real run, `docs/step7_sustainable_approach.md` compares the static and updated models per year and gives conclusions, and the Step 7 tests pass.
 
+**Step 7 decisions** (recorded by the builder before building Step 7, at the student's request; the signatures above are unchanged, only keyword arguments are added):
+- **Incremental learning is no longer optional.** `main` runs all of: static, expanding-window retraining and sliding 3-year-window retraining for **both** classifiers, **and** `incremental_learning` (SGD `partial_fit`) together with its static SGD baseline. In the output the baseline rows have `approach="static"`, `classifier="sgd"`; the updated rows have `approach="incremental"`, `classifier="sgd"`. Open question 2 below is closed by this.
+- **Incremental details:** the scaler is `partial_fit` on every initial year first, then the SGD model is `partial_fit` on each initial year in order (rows permuted within the year). The static SGD baseline is a copy of that state. For each eval year `Y` (ascending) both are scored on `Y` first; only then are the scaler and the incremental model `partial_fit` on `Y`. The learner is updated only on the eval years it has scored, so `eval_years` should be consecutive and start right after the initial years.
+- **Runtime:** every function takes an optional `timings: list[dict] | None = None`; each fit (or `partial_fit` update) appends `approach`, `classifier`, `eval_year`, `train_years`, `n_train_rows`, `fit_seconds`. The result columns stay exactly as listed above. `main` saves the per-approach totals to `results/step7_runtime.csv` (`approach`, `classifier`, `n_fits`, `rows_fitted`, `fit_seconds`) and logs them.
+- **Extra outputs:** `results/step7_gain_vs_static.csv` from `accuracy_gain_vs_static(results) -> pd.DataFrame` (columns `approach`, `classifier`, `eval_year`, `accuracy`, `static_accuracy`, `gain`; the never-updated model of the same classifier is the reference), and the figure **`results/step7_accuracy_by_year.png`** (accuracy per eval year; one panel per classifier, one line per approach, colors fixed per approach, dashed 0.5 line), drawn by `plot_sustainable_accuracy(results, path, title) -> None` in `src/sustainable.py` with an explicit `Figure` and the Agg canvas like Steps 2 and 6, so the global matplotlib backend is not changed.
+- **`compare_approaches`** returns index `eval_year` (2017-2021, then a final row `"mean"` = the unweighted mean over the eval years) and one column per `"<approach>/<classifier>"`, in approach order (`static`, `retrain_expanding`, `retrain_window3`, `incremental`), then classifier order.
+- **`run_sustainable(df, results_dir, step6_per_year=None) -> pd.DataFrame`** in `src/main.py` runs Step 7 and saves the outputs. Given the Step 6 long table it raises `ValueError` unless the static accuracy of each Step 6 classifier equals the Step 6 accuracy for every year (within 1e-9).
+
 ---
 
 ## Workflow: build → review → test → decide → fix (R9, R10, R19)
@@ -373,4 +381,4 @@ Each of Steps 1–7 gets **its own cycle** and its own required files: `docs/ste
 
 None block Step 1. The facts that were open in v1 (data location, file names, labels, years, shapes, metric, Python version, entry point) are now answered by `AGENTS.md` and `ASSIGNMENT.md` (R11). Two choices are left to the evidence from real runs and will be recorded in the step reports:
 1. **Runtime (Steps 2 and 7):** if the full KS runs or the Random Forest retraining on up to 96,000 rows are too slow, use the `max_rows_per_year` subsample (Step 2) or fewer trees (Step 7), and say so in the report.
-2. **Incremental learning (Step 7):** it is optional. It is done if time allows, after the required periodic retraining.
+2. **Incremental learning (Step 7):** originally optional; now required (student decision, see "Step 7 decisions").
