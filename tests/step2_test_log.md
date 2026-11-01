@@ -5,6 +5,81 @@
 **Test file:** `tests/test_step2_drift.py`
 **Command:** `python -m pytest tests/ -v` (from the project root)
 
+
+## Tests written
+
+> **Added by the student on 2026-11-01** to match the harness template (`templates/test_log.md`), because the harness arrived after this log was written. The tester's original log follows unchanged.
+
+| Test | What it checks |
+| --- | --- |
+| `test_ks_drift_output_columns_and_one_row_per_feature` | see the detailed list below |
+| `test_identical_samples_give_zero_statistic` | see the detailed list below |
+| `test_non_overlapping_feature_gives_statistic_one_and_ranks_first` | see the detailed list below |
+| `test_ks_drift_matches_scipy_ks_2samp_directly` | see the detailed list below |
+| `test_ks_drift_matches_scipy_on_random_pooled_years` | years_a pools several years; result equals ks_2samp on the pooled rows. |
+| `test_constant_equal_feature_gives_zero_and_p_one_without_error` | see the detailed list below |
+| `test_constant_but_different_feature_is_tested_not_skipped` | Constant in both samples but with different values is full drift (statistic 1). |
+| `test_ks_drift_sorted_by_statistic_descending` | see the detailed list below |
+| `test_ks_drift_statistics_and_pvalues_in_unit_interval` | see the detailed list below |
+| `test_metadata_never_tested_as_feature` | see the detailed list below |
+| `test_apkname_never_tested_even_if_present` | Guard 5: apkname is metadata. If a frame still carries it, it is not a feature. |
+| `test_label_does_not_change_ks_result` | Flipping the labels must not change anything (label is not a feature). |
+| `test_ks_drift_does_not_modify_input` | see the detailed list below |
+| `test_drift_matrix_returns_two_year_by_year_frames` | see the detailed list below |
+| `test_drift_matrix_symmetric_with_zero_diagonal` | see the detailed list below |
+| `test_drift_matrix_values_in_unit_interval` | see the detailed list below |
+| `test_drift_matrix_mean_ks_equals_mean_of_ks_drift` | see the detailed list below |
+| `test_drift_matrix_alpha_changes_share` | see the detailed list below |
+| `test_drift_matrix_identical_years_give_zero` | see the detailed list below |
+| `test_top_drifting_features_columns_and_at_most_n_per_year` | see the detailed list below |
+| `test_top_drifting_features_sorted_within_year` | see the detailed list below |
+| `test_top_drifting_features_match_ks_drift_and_means` | see the detailed list below |
+| `test_top_drifting_features_ranks_shifted_feature_first` | see the detailed list below |
+| `test_top_drifting_features_excludes_metadata` | see the detailed list below |
+| `test_model_modules_do_not_import_drift` | see the detailed list below |
+| `test_only_main_imports_drift` | see the detailed list below |
+| `test_real_pair_has_all_features_and_valid_range` | see the detailed list below |
+| `test_real_pair_top_feature_matches_scipy` | see the detailed list below |
+| `test_real_drift_matrix_8x8_symmetric_zero_diag` | see the detailed list below |
+| `test_real_top_features_train_vs_test` | see the detailed list below |
+| `test_r1_signatures_have_max_rows_per_year_default_none` | see the detailed list below |
+| `test_r1_subsample_size_per_year` | see the detailed list below |
+| `test_r1_subsample_odd_max_gives_floor_half_per_class` | see the detailed list below |
+| `test_r1_subsample_larger_than_year_keeps_all_rows` | see the detailed list below |
+| `test_r1_subsample_is_class_balanced` | mean(is_mal) over the subsample = malware share; must be exactly 0.5. |
+| `test_r1_subsample_balanced_with_pooled_reference_years` | see the detailed list below |
+| `test_r1_subsample_with_fewer_rows_in_one_class_keeps_that_class` | see the detailed list below |
+| `test_r1_subsample_is_reproducible` | see the detailed list below |
+| `test_r1_subsample_is_a_real_subset_not_the_first_rows` | In the blocked layout the first 10 rows of 2014 are all benign (ids 0-9); |
+| `test_r1_year_subsample_independent_of_other_requested_years` | The 2014-vs-2015 cell does not change when 2016 is also requested. |
+| `test_r1_none_equals_no_subsample` | see the detailed list below |
+| `test_r2_drift_pairs_columns_and_one_row_per_pair` | see the detailed list below |
+| `test_r2_features_tested_and_means_match_hand_calculation` | see the detailed list below |
+| `test_r2_identical_years_give_zero_mean_ks` | see the detailed list below |
+| `test_r2_feature_mask` | see the detailed list below |
+| `test_r2_pairs_to_matrix_consistent_with_drift_matrix` | see the detailed list below |
+| `test_r3_signatures_have_method_default_auto` | see the detailed list below |
+| `test_r3_ks_drift_matches_scipy_for_each_method` | see the detailed list below |
+| `test_r3_exact_and_asymp_give_different_pvalues` | Sanity check that the argument really changes the result. |
+| `test_r3_method_passed_through_by_all_three_functions` | see the detailed list below |
+| `test_r3_default_method_is_auto` | see the detailed list below |
+| `test_r4_duplicate_years_raise` | see the detailed list below |
+| `test_r4_overlapping_reference_and_compare_years_raise` | see the detailed list below |
+| `test_r4_empty_feature_list_raises` | see the detailed list below |
+| `test_r4_alpha_outside_unit_interval_raises` | see the detailed list below |
+| `test_r4_alpha_inside_unit_interval_ok` | see the detailed list below |
+| `test_r5_leaked_metadata_column_raises` | Simulate an upstream bug: the feature list that drift.py receives contains a |
+| `test_r5_apkname_never_tested_in_any_function` | see the detailed list below |
+| `test_r1_real_subsample_equal_size_and_reproducible` | see the detailed list below |
+
+## Failures and decisions (student)
+
+| Test | Cause | Decision | Fixed in commit |
+| --- | --- | --- | --- |
+| `test_r4_duplicate_years_raise[ks_drift_years_a]` (re-run 1) | `ks_drift` did not reject duplicate years in its first year list, unlike `drift_matrix` and `top_drifting_features` (accepted review R4). | Accepted (the test is right; the builder fixed the code) | 5f31af5 |
+| `test_r4_duplicate_years_raise[ks_drift_years_b]` (re-run 1) | Same gap in the second year list of `ks_drift`. | Accepted (the test is right; the builder fixed the code) | 5f31af5 |
+
+
 ## Summary
 
 - Step 2 tests: **33** (29 passed, 0 failed, 4 skipped).

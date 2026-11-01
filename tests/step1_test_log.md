@@ -6,6 +6,85 @@
 - **Real data:** `input_data/` was present, so the real-data tests ran (none skipped). The full dataset is loaded once by a module-scoped fixture `real_df`.
 - **Expected numbers** come from the verified table in `AGENTS.md` (9,000 rows per file for 2014–2018, 1,500 for 2019–2021, 99,000 total, 1,849 raw columns, 1,848 features), not the 1,500-rows statement in `ASSIGNMENT.md`.
 
+
+## Tests written
+
+> **Added by the student on 2026-11-01** to match the harness template (`templates/test_log.md`), because the harness arrived after this log was written. The tester's original log follows unchanged.
+
+| Test | What it checks |
+| --- | --- |
+| `test_parse_file_name_malware` | see the detailed list below |
+| `test_parse_file_name_benign` | see the detailed list below |
+| `test_parse_file_name_full_path_and_path_object` | see the detailed list below |
+| `test_parse_file_name_returns_ints` | see the detailed list below |
+| `test_parse_file_name_rejects_invalid` | see the detailed list below |
+| `test_drop_first_column_by_position` | see the detailed list below |
+| `test_drop_first_column_is_positional_not_by_name` | see the detailed list below |
+| `test_drop_first_column_keeps_row_order` | see the detailed list below |
+| `test_drop_first_column_returns_copy` | see the detailed list below |
+| `test_drop_first_column_one_column_raises` | see the detailed list below |
+| `test_load_file_shape_and_columns` | see the detailed list below |
+| `test_load_file_header_not_data_and_values_unchanged` | see the detailed list below |
+| `test_load_file_metadata_from_file_name` | see the detailed list below |
+| `test_load_file_feature_dtypes_int32` | see the detailed list below |
+| `test_load_file_first_column_not_apkname_raises` | see the detailed list below |
+| `test_load_file_invalid_name_raises` | see the detailed list below |
+| `test_load_file_existing_metadata_column_raises` | see the detailed list below |
+| `test_check_columns_identical_passes_for_same_columns` | see the detailed list below |
+| `test_check_columns_identical_different_name_same_year_raises` | see the detailed list below |
+| `test_check_columns_identical_different_order_same_year_raises` | see the detailed list below |
+| `test_check_columns_identical_checks_every_file_not_only_pairs` | see the detailed list below |
+| `test_list_data_files_ignores_non_csv` | see the detailed list below |
+| `test_list_data_files_missing_folder_raises` | see the detailed list below |
+| `test_list_data_files_empty_folder_raises` | see the detailed list below |
+| `test_load_dataset_synthetic_combines_all_files` | see the detailed list below |
+| `test_load_dataset_synthetic_mismatched_columns_raises` | see the detailed list below |
+| `test_summarize_dataset_synthetic` | see the detailed list below |
+| `test_config_random_state` | see the detailed list below |
+| `test_config_data_dir_from_project_root` | see the detailed list below |
+| `test_config_constants_match_agents_md` | see the detailed list below |
+| `test_real_sixteen_files_two_per_year` | see the detailed list below |
+| `test_real_raw_files_have_1849_columns_first_is_apkname` | see the detailed list below |
+| `test_real_total_rows` | see the detailed list below |
+| `test_real_rows_per_file` | see the detailed list below |
+| `test_real_feature_columns_after_drop` | see the detailed list below |
+| `test_real_balanced_classes_per_year` | see the detailed list below |
+| `test_real_labels_and_years` | see the detailed list below |
+| `test_real_columns_identical_across_files` | see the detailed list below |
+| `test_real_feature_dtypes_int32` | see the detailed list below |
+| `test_real_features_non_negative` | see the detailed list below |
+| `test_real_summary_matches_agents_md` | see the detailed list below |
+| `test_validate_dataset_accepts_valid_frame` | see the detailed list below |
+| `test_validate_dataset_does_not_modify_frame` | see the detailed list below |
+| `test_validate_dataset_missing_year_raises` | see the detailed list below |
+| `test_validate_dataset_extra_year_raises` | see the detailed list below |
+| `test_validate_dataset_year_missing_malware_file_raises` | see the detailed list below |
+| `test_validate_dataset_year_missing_benign_file_raises` | see the detailed list below |
+| `test_validate_dataset_year_with_two_benign_files_raises` | see the detailed list below |
+| `test_validate_dataset_year_with_third_file_raises` | see the detailed list below |
+| `test_validate_dataset_file_one_row_short_raises` | see the detailed list below |
+| `test_validate_dataset_file_one_row_extra_raises` | see the detailed list below |
+| `test_validate_dataset_assignment_row_counts_raise` | see the detailed list below |
+| `test_validate_dataset_one_feature_missing_raises` | see the detailed list below |
+| `test_validate_dataset_one_feature_extra_raises` | see the detailed list below |
+| `test_validate_dataset_small_loaded_frame_raises` | see the detailed list below |
+| `test_main_rejects_incomplete_dataset` | see the detailed list below |
+| `test_main_calls_validate_dataset_spy` | see the detailed list below |
+| `test_load_dataset_rejects_year_outside_range` | see the detailed list below |
+| `test_load_dataset_rejects_only_out_of_range_file` | see the detailed list below |
+| `test_load_dataset_accepts_boundary_years` | see the detailed list below |
+| `test_get_feature_columns_excludes_apkname_first` | see the detailed list below |
+| `test_get_feature_columns_excludes_apkname_any_position` | see the detailed list below |
+| `test_get_feature_columns_raw_frame_without_metadata` | see the detailed list below |
+| `test_get_feature_columns_keeps_order_of_other_columns` | see the detailed list below |
+| `test_real_validate_dataset_accepts_real_data` | see the detailed list below |
+
+## Failures and decisions (student)
+
+| Test | Cause | Decision | Fixed in commit |
+| --- | --- | --- | --- |
+
+
 ## Run 1 (2026-10-28): 47 tests, 47 passed, 0 failed, 0 skipped
 
 ### Tests and what they check
