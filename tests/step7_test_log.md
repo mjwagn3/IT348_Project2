@@ -46,7 +46,7 @@ One row per failing test. Decision is "Accepted" (the test is right; the builder
 
 | Test | Cause | Decision | Fixed in commit |
 | --- | --- | --- | --- |
-| `test_incremental_spy_scores_year_before_updating_on_it` (Run 2) | The test expects the incremental learner's scaler to be `partial_fit` on every eval year and the SGD model to be updated after the last eval year. Both behaviours were removed on purpose by my accepted review comments 3 (frozen scaler, 6f7f802) and 2 (no update after the last year, 8cccf11). The code matches my decisions; the test describes the old design. | Rejected (the test is wrong; the tester updates it to the new design, still checking that no year is used before it is scored) | |
+| `test_incremental_spy_scores_year_before_updating_on_it` (Run 2) | The test expects the incremental learner's scaler to be `partial_fit` on every eval year and the SGD model to be updated after the last eval year. Both behaviours were removed on purpose by my accepted review comments 3 (frozen scaler, 6f7f802) and 2 (no update after the last year, 8cccf11). The code matches my decisions; the test describes the old design. | Rejected (the test is wrong; the tester updates it to the new design, still checking that no year is used before it is scored) | 505d08d (test updated; Run 3 passed) |
 
 ## Runs (added by `python harness.py test N`; do not edit)
 
