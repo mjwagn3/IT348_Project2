@@ -280,3 +280,134 @@ tests/test_step1_data.py::test_real_validate_dataset_accepts_real_data PASSED [1
 ### Failing tests
 
 None. All 80 tests passed (the 47 tests from Run 1 and the 33 new R1–R3 tests), and none were skipped. The fixes for R1, R2 and R3 behave as required.
+
+### Run 1: PASSED
+
+- Time: 2026-11-01T13:12:05-06:00
+- Commit: b54be49
+- Result: 80 passed in 47.63s
+- Files: test_step1_data.py
+
+```
+... (52 earlier lines omitted)
+tests/test_step1_data.py::test_real_feature_dtypes_int32 PASSED          [ 56%]
+tests/test_step1_data.py::test_real_features_non_negative PASSED         [ 57%]
+tests/test_step1_data.py::test_real_summary_matches_agents_md PASSED     [ 58%]
+tests/test_step1_data.py::test_validate_dataset_accepts_valid_frame PASSED [ 60%]
+tests/test_step1_data.py::test_validate_dataset_does_not_modify_frame PASSED [ 61%]
+tests/test_step1_data.py::test_validate_dataset_missing_year_raises[2014] PASSED [ 62%]
+tests/test_step1_data.py::test_validate_dataset_missing_year_raises[2021] PASSED [ 63%]
+tests/test_step1_data.py::test_validate_dataset_extra_year_raises[1999] PASSED [ 65%]
+tests/test_step1_data.py::test_validate_dataset_extra_year_raises[2013] PASSED [ 66%]
+tests/test_step1_data.py::test_validate_dataset_extra_year_raises[2022] PASSED [ 67%]
+tests/test_step1_data.py::test_validate_dataset_year_missing_malware_file_raises PASSED [ 68%]
+tests/test_step1_data.py::test_validate_dataset_year_missing_benign_file_raises PASSED [ 70%]
+tests/test_step1_data.py::test_validate_dataset_year_with_two_benign_files_raises PASSED [ 71%]
+tests/test_step1_data.py::test_validate_dataset_year_with_third_file_raises PASSED [ 72%]
+tests/test_step1_data.py::test_validate_dataset_file_one_row_short_raises[2015-0] PASSED [ 73%]
+tests/test_step1_data.py::test_validate_dataset_file_one_row_short_raises[2018-1] PASSED [ 75%]
+tests/test_step1_data.py::test_validate_dataset_file_one_row_short_raises[2021-0] PASSED [ 76%]
+tests/test_step1_data.py::test_validate_dataset_file_one_row_extra_raises PASSED [ 77%]
+tests/test_step1_data.py::test_validate_dataset_assignment_row_counts_raise PASSED [ 78%]
+tests/test_step1_data.py::test_validate_dataset_one_feature_missing_raises PASSED [ 80%]
+tests/test_step1_data.py::test_validate_dataset_one_feature_extra_raises PASSED [ 81%]
+tests/test_step1_data.py::test_validate_dataset_small_loaded_frame_raises PASSED [ 82%]
+tests/test_step1_data.py::test_main_rejects_incomplete_dataset PASSED    [ 83%]
+tests/test_step1_data.py::test_main_calls_validate_dataset_spy PASSED    [ 85%]
+tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[1999] PASSED [ 86%]
+tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[2013] PASSED [ 87%]
+tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[2022] PASSED [ 88%]
+tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[2030] PASSED [ 90%]
+tests/test_step1_data.py::test_load_dataset_rejects_only_out_of_range_file PASSED [ 91%]
+tests/test_step1_data.py::test_load_dataset_accepts_boundary_years[2014] PASSED [ 92%]
+tests/test_step1_data.py::test_load_dataset_accepts_boundary_years[2021] PASSED [ 93%]
+tests/test_step1_data.py::test_get_feature_columns_excludes_apkname_first PASSED [ 95%]
+tests/test_step1_data.py::test_get_feature_columns_excludes_apkname_any_position PASSED [ 96%]
+tests/test_step1_data.py::test_get_feature_columns_raw_frame_without_metadata PASSED [ 97%]
+tests/test_step1_data.py::test_get_feature_columns_keeps_order_of_other_columns PASSED [ 98%]
+tests/test_step1_data.py::test_real_validate_dataset_accepts_real_data PASSED [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_step1_data.py::test_parse_file_name_malware
+PASSED tests/test_step1_data.py::test_parse_file_name_benign
+PASSED tests/test_step1_data.py::test_parse_file_name_full_path_and_path_object
+PASSED tests/test_step1_data.py::test_parse_file_name_returns_ints
+PASSED tests/test_step1_data.py::test_parse_file_name_rejects_invalid[sampled_2017_unknown_api.csv]
+PASSED tests/test_step1_data.py::test_parse_file_name_rejects_invalid[2017_malware.csv]
+PASSED tests/test_step1_data.py::test_parse_file_name_rejects_invalid[sampled_17_malware_api.csv]
+PASSED tests/test_step1_data.py::test_parse_file_name_rejects_invalid[sampled_2017_malware_api.txt]
+PASSED tests/test_step1_data.py::test_parse_file_name_rejects_invalid[sampled_2017_Malware_api.csv]
+PASSED tests/test_step1_data.py::test_drop_first_column_by_position
+PASSED tests/test_step1_data.py::test_drop_first_column_is_positional_not_by_name
+PASSED tests/test_step1_data.py::test_drop_first_column_keeps_row_order
+PASSED tests/test_step1_data.py::test_drop_first_column_returns_copy
+PASSED tests/test_step1_data.py::test_drop_first_column_one_column_raises
+PASSED tests/test_step1_data.py::test_load_file_shape_and_columns
+PASSED tests/test_step1_data.py::test_load_file_header_not_data_and_values_unchanged
+PASSED tests/test_step1_data.py::test_load_file_metadata_from_file_name
+PASSED tests/test_step1_data.py::test_load_file_feature_dtypes_int32
+PASSED tests/test_step1_data.py::test_load_file_first_column_not_apkname_raises
+PASSED tests/test_step1_data.py::test_load_file_invalid_name_raises
+PASSED tests/test_step1_data.py::test_load_file_existing_metadata_column_raises[year]
+PASSED tests/test_step1_data.py::test_load_file_existing_metadata_column_raises[label]
+PASSED tests/test_step1_data.py::test_load_file_existing_metadata_column_raises[source_file]
+PASSED tests/test_step1_data.py::test_check_columns_identical_passes_for_same_columns
+PASSED tests/test_step1_data.py::test_check_columns_identical_different_name_same_year_raises
+PASSED tests/test_step1_data.py::test_check_columns_identical_different_order_same_year_raises
+PASSED tests/test_step1_data.py::test_check_columns_identical_checks_every_file_not_only_pairs
+PASSED tests/test_step1_data.py::test_list_data_files_ignores_non_csv
+PASSED tests/test_step1_data.py::test_list_data_files_missing_folder_raises
+PASSED tests/test_step1_data.py::test_list_data_files_empty_folder_raises
+PASSED tests/test_step1_data.py::test_load_dataset_synthetic_combines_all_files
+PASSED tests/test_step1_data.py::test_load_dataset_synthetic_mismatched_columns_raises
+PASSED tests/test_step1_data.py::test_summarize_dataset_synthetic
+PASSED tests/test_step1_data.py::test_config_random_state
+PASSED tests/test_step1_data.py::test_config_data_dir_from_project_root
+PASSED tests/test_step1_data.py::test_config_constants_match_agents_md
+PASSED tests/test_step1_data.py::test_real_sixteen_files_two_per_year
+PASSED tests/test_step1_data.py::test_real_raw_files_have_1849_columns_first_is_apkname
+PASSED tests/test_step1_data.py::test_real_total_rows
+PASSED tests/test_step1_data.py::test_real_rows_per_file
+PASSED tests/test_step1_data.py::test_real_feature_columns_after_drop
+PASSED tests/test_step1_data.py::test_real_balanced_classes_per_year
+PASSED tests/test_step1_data.py::test_real_labels_and_years
+PASSED tests/test_step1_data.py::test_real_columns_identical_across_files
+PASSED tests/test_step1_data.py::test_real_feature_dtypes_int32
+PASSED tests/test_step1_data.py::test_real_features_non_negative
+PASSED tests/test_step1_data.py::test_real_summary_matches_agents_md
+PASSED tests/test_step1_data.py::test_validate_dataset_accepts_valid_frame
+PASSED tests/test_step1_data.py::test_validate_dataset_does_not_modify_frame
+PASSED tests/test_step1_data.py::test_validate_dataset_missing_year_raises[2014]
+PASSED tests/test_step1_data.py::test_validate_dataset_missing_year_raises[2021]
+PASSED tests/test_step1_data.py::test_validate_dataset_extra_year_raises[1999]
+PASSED tests/test_step1_data.py::test_validate_dataset_extra_year_raises[2013]
+PASSED tests/test_step1_data.py::test_validate_dataset_extra_year_raises[2022]
+PASSED tests/test_step1_data.py::test_validate_dataset_year_missing_malware_file_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_year_missing_benign_file_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_year_with_two_benign_files_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_year_with_third_file_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_file_one_row_short_raises[2015-0]
+PASSED tests/test_step1_data.py::test_validate_dataset_file_one_row_short_raises[2018-1]
+PASSED tests/test_step1_data.py::test_validate_dataset_file_one_row_short_raises[2021-0]
+PASSED tests/test_step1_data.py::test_validate_dataset_file_one_row_extra_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_assignment_row_counts_raise
+PASSED tests/test_step1_data.py::test_validate_dataset_one_feature_missing_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_one_feature_extra_raises
+PASSED tests/test_step1_data.py::test_validate_dataset_small_loaded_frame_raises
+PASSED tests/test_step1_data.py::test_main_rejects_incomplete_dataset
+PASSED tests/test_step1_data.py::test_main_calls_validate_dataset_spy
+PASSED tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[1999]
+PASSED tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[2013]
+PASSED tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[2022]
+PASSED tests/test_step1_data.py::test_load_dataset_rejects_year_outside_range[2030]
+PASSED tests/test_step1_data.py::test_load_dataset_rejects_only_out_of_range_file
+PASSED tests/test_step1_data.py::test_load_dataset_accepts_boundary_years[2014]
+PASSED tests/test_step1_data.py::test_load_dataset_accepts_boundary_years[2021]
+PASSED tests/test_step1_data.py::test_get_feature_columns_excludes_apkname_first
+PASSED tests/test_step1_data.py::test_get_feature_columns_excludes_apkname_any_position
+PASSED tests/test_step1_data.py::test_get_feature_columns_raw_frame_without_metadata
+PASSED tests/test_step1_data.py::test_get_feature_columns_keeps_order_of_other_columns
+PASSED tests/test_step1_data.py::test_real_validate_dataset_accepts_real_data
+============================= 80 passed in 47.63s =============================
+```
