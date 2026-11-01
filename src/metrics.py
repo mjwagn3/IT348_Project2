@@ -6,6 +6,7 @@ all compute the metrics the same way. Malware (1) is the positive class.
 
 from __future__ import annotations
 
+import numpy as np
 from numpy.typing import ArrayLike
 from sklearn.metrics import (
     accuracy_score,
@@ -34,9 +35,11 @@ def compute_metrics(y_true: ArrayLike, y_pred: ArrayLike) -> dict[str, float]:
     malware gets 0 instead of a warning or a crash.
 
     Raises:
-        ValueError: if ``y_true`` and ``y_pred`` are empty or differ in length.
+        ValueError: if ``y_true`` and ``y_pred`` are empty, differ in length
+            or contain a label outside {0, 1}.
     """
     _check_lengths(y_true, y_pred)
+    _check_labels(y_true, y_pred)
     # Binary metrics for the malware class only (average="binary").
     kwargs = {"pos_label": POSITIVE_LABEL, "zero_division": 0}
     return {
@@ -52,8 +55,15 @@ def confusion_counts(y_true: ArrayLike, y_pred: ArrayLike) -> dict[str, int]:
 
     ``labels=[0, 1]`` fixes the order, so the result is always 2 x 2 even if
     only one class appears in ``y_true`` or ``y_pred``.
+
+    Raises:
+        ValueError: if ``y_true`` and ``y_pred`` are empty, differ in length
+            or contain a label outside {0, 1}.
     """
     _check_lengths(y_true, y_pred)
+    # Labels outside {0, 1} would be silently dropped by labels=[0, 1], so
+    # the four counts would no longer add up to the number of rows.
+    _check_labels(y_true, y_pred)
     tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=list(LABELS)).ravel()
     return {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}
 
@@ -65,3 +75,14 @@ def _check_lengths(y_true: ArrayLike, y_pred: ArrayLike) -> None:
         raise ValueError("y_true must not be empty")
     if n_true != n_pred:
         raise ValueError(f"y_true has {n_true} labels but y_pred has {n_pred}")
+
+
+def _check_labels(y_true: ArrayLike, y_pred: ArrayLike) -> None:
+    """Raise ValueError if ``y_true`` or ``y_pred`` has a label outside {0, 1}."""
+    for name, values in (("y_true", y_true), ("y_pred", y_pred)):
+        unexpected = set(np.unique(np.asarray(values)).tolist()) - set(LABELS)
+        if unexpected:
+            raise ValueError(
+                f"{name} contains labels outside {set(LABELS)}: "
+                f"{sorted(map(repr, unexpected))}"
+            )
