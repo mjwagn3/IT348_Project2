@@ -10,10 +10,11 @@ new years of data arrive:
   ``Y - 1`` (periodic retraining, expanding window).
 - ``retrain_window3``: the same, but only on the last 3 years before ``Y``
   (periodic retraining, sliding window).
-- ``incremental``: an ``SGDClassifier`` (log loss) and a ``StandardScaler``
-  updated with ``partial_fit`` after each year has been scored (adaptive /
-  incremental learning). Its never-updated twin is reported as ``static``
-  with ``classifier="sgd"``.
+- ``incremental``: an ``SGDClassifier`` (log loss) updated with
+  ``partial_fit`` after each year has been scored (adaptive / incremental
+  learning). Its ``StandardScaler`` is fitted on the initial years only and
+  then frozen. Its never-updated twin is reported as ``static`` with
+  ``classifier="sgd"``.
 
 Leakage guard 8 (PLAN.md): a model scored on year ``Y`` has only been fitted,
 scaled or ``partial_fit`` on years ``< Y``. ``assert_trained_before`` runs
@@ -313,13 +314,16 @@ def incremental_learning(
 
     1. The ``StandardScaler`` is ``partial_fit`` on every initial year, then
        ``SGDClassifier(loss="log_loss")`` is ``partial_fit`` on each initial
-       year in order. Each file is one class, so the rows of a year are
+       year in order. The scaler is then **frozen**: it is never updated on
+       an eval year (review comment 3), so old weights are never applied to
+       inputs scaled in a new way. Each file is one class, so the rows of a year are
        permuted **within that year** (``np.random.default_rng(random_state)``)
        before ``partial_fit``; years are never mixed.
-    2. A copy of that state is the never-updated baseline (``static``/``sgd``).
+    2. A copy of the SGD model is the never-updated baseline
+       (``static``/``sgd``); it shares the frozen scaler.
     3. For each eval year ``Y`` (ascending) both models are scored on ``Y``
-       first; only then are the scaler and the incremental model updated
-       with ``partial_fit`` on ``Y``. There is no update after the last eval
+       first; only then is the incremental SGD model updated with
+       ``partial_fit`` on ``Y`` (the scaler stays as it is). There is no update after the last eval
        year, because no later year would be scored with it.
 
     ``class_weight`` is not used: ``partial_fit`` does not support
@@ -369,8 +373,10 @@ def incremental_learning(
     _record_timing(timings, STATIC, SGD, None, initial, n_initial,
                    time.perf_counter() - start)
 
-    # 2. The never-updated baseline is a frozen copy of the initial state.
-    static_scaler, static_model = copy.deepcopy(scaler), copy.deepcopy(model)
+    # 2. The never-updated baseline is a frozen copy of the initial model.
+    # The scaler is frozen from here on (review comment 3), so both models
+    # use exactly the same scaling, fitted on the initial years only.
+    static_model = copy.deepcopy(model)
 
     static_rows: list[dict] = []
     incremental_rows: list[dict] = []
@@ -384,15 +390,14 @@ def incremental_learning(
                                 model.predict(scaler.transform(X_eval))))
         assert_trained_before(initial, year)
         static_rows.append(_result_row(STATIC, SGD, year, initial, n_initial, y_eval,
-                                static_model.predict(static_scaler.transform(X_eval))))
-        # 3b. Only now update the scaler and the model on Y. After the last
-        # eval year no later year is scored, so that update would never be
-        # used; it is skipped so the runtime table counts only needed
-        # updates (review comment 2).
+                                static_model.predict(scaler.transform(X_eval))))
+        # 3b. Only now update the SGD model on Y (the scaler stays frozen,
+        # review comment 3). After the last eval year no later year is
+        # scored, so that update would never be used; it is skipped so the
+        # runtime table counts only needed updates (review comment 2).
         if year == evals[-1]:
             break
         start = time.perf_counter()
-        scaler.partial_fit(X_eval)
         X, y = permuted(year)
         model.partial_fit(scaler.transform(X), y)
         seen.append(year)
