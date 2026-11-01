@@ -80,11 +80,11 @@ IT348_Project2/
 - Keep the code in small modules under `src/`. Never hard-code absolute paths; build paths from the project root.
 - Use `RANDOM_STATE = 42` everywhere randomness is involved.
 - Log shapes and summaries instead of printing large DataFrames.
-- **Commits** start with the role that did the work: `[builder]`, `[reviewer]`, `[tester]` or `[lead]`. Never squash or rewrite history.
+- **Commits** start with the role that did the work: `[builder]`, `[reviewer]`, `[tester]` or `[student]` (the harness tag for the project lead; commits before the `harness-start` tag used `[lead]`). A commit-msg hook in `hooks/` enforces this. Never squash or rewrite history.
 
 ## How to run
 ```bash
 pip install -r requirements.txt
-python -m src.main          # entry point (to be confirmed in PLAN.md)
+python -m src.main               # runs Steps 1-7, writes results/ (add --skip-drift to skip Step 2)
 python -m pytest tests/ -v  # run all tests
 ```

@@ -1,47 +1,75 @@
-# IT348 Project 2: Malware Classification with Data Drift
+# IT348 Project 2: Malware Classification Under Data Drift
 
-This project classifies Android apps as malware or goodware, measures data drift across 2014–2021, and compares a sustainable (retrained or incremental) model with one that is never updated. It is built with agentic AI coding using three separate agents.
+This project classifies Android apps as malware or goodware from 1,848 API-call counts, measures data drift across 2014–2021 with the Kolmogorov–Smirnov test, and compares a never-updated model with sustainable alternatives. A Random Forest trained on 2014–2016 drops from 0.958 accuracy (2017) to about 0.57 (2019–2021). Retraining it every year on a sliding 3-year window brings 2020–2021 back to about 0.93–0.94 (mean 0.871 vs. 0.723 for the static model). It was built with agentic AI coding using separate builder, reviewer and tester agents.
 
-- Project context: dataset, goal, label encoding, conventions and how to run. See [`AGENTS.md`](AGENTS.md); `CLAUDE.md` imports it.
-- Assignment: [`ASSIGNMENT.md`](ASSIGNMENT.md)
-- Plan: [`PLAN.md`](PLAN.md)
+- Project context: [`AGENTS.md`](AGENTS.md) (dataset, goal, label encoding, conventions); `CLAUDE.md` imports it.
+- Assignment: [`ASSIGNMENT.md`](ASSIGNMENT.md) · Plan: [`PLAN.md`](PLAN.md) · Harness: [`HARNESS.md`](HARNESS.md)
+- One-page report: [`REPORT.md`](REPORT.md) · Process reflection: [`REFLECTION.md`](REFLECTION.md)
 
-## Agent roles
+## Agents used
 
-| Role     | Tool        | Model                               | Definition                   | Sees                                                                  | Writes                                       |
-|----------|-------------|-------------------------------------|------------------------------|-----------------------------------------------------------------------|----------------------------------------------|
-| Builder  | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/builder.md`  | Whole repository                                                      | All code in `src/`, `PLAN.md`, `docs/stepN_*.md` |
-| Reviewer | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/reviewer.md` | Step 0: `ASSIGNMENT.md`, `AGENTS.md`, `PLAN.md`. Steps 1–7: `AGENTS.md`, `PLAN.md`, `reviews/stepN.diff`. Read and Write tools only. | `reviews/step0_plan_review.md`, `reviews/stepN_review.md` |
-| Tester   | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) | `.claude/agents/tester.md`   | `ASSIGNMENT.md`, `AGENTS.md`, `PLAN.md` (+ `src/` signatures only)     | `tests/test_*.py`, `tests/stepN_test_log.md` |
+| Role | Tool | Model |
+| --- | --- | --- |
+| Builder | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) |
+| Reviewer | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) |
+| Tester | Claude Code | Claude Opus 5.5 (`claude-opus-5-5`) |
 
-Each agent runs as its own Claude Code subagent session with a **fresh context**. A session starts empty and gets only its role file and the task prompt. It is never a fork of another conversation, so the reviewer and tester never see the builder's conversation. The project lead (the student) runs the sessions, decides on every review comment and failed test, verifies the results, and makes the commits.
+**How the agents were run.** Every builder, reviewer and tester session is its own Claude Code subagent with a **fresh, empty context**, launched by my lead Claude Code session. A subagent never inherits another conversation, so the reviewer and tester never saw the builder's conversation.
+- **Steps 0–2** used the role files in `.claude/agents/`.
+- **Steps 3–7** used the course harness. `python harness.py session <role> <step>` wrote each role prompt, the reviewer's diff (`.harness/diffs/`) and the transcript name, and the prompt was given to the subagent word for word, plus short student notes.
+- **Transcripts:** each transcript was exported from the subagent's log to Markdown and saved with `python harness.py save --file`. Raw `.jsonl` logs are not committed, because subagents share the lead session's id.
+- **Lead session:** my own lead session (which contains every prompt) is kept out of `transcripts/`, so no transcript contains another role's prompt.
 
-## Workflow (each of Steps 1–7; small steps may be grouped)
+## Workflow
 
-1. **Build:** a fresh builder session does step N and writes its `docs/` report. Commit as `[builder] ...`.
-2. **Review:** run `git diff <commit before step N> HEAD -- src/ > reviews/stepN.diff`. A fresh reviewer session writes `reviews/stepN_review.md`. Commit as `[reviewer] Step N review`.
-3. **Test:** a fresh tester session writes the tests, runs them and writes `tests/stepN_test_log.md`. Commit as `[tester] ...`.
-4. **Decide:** the lead fills in the **Decision log** at the end of `reviews/stepN_review.md`. It records every review comment and every failed test as accepted or rejected, with the reason. Reviewers can be wrong, so each comment is checked against the code and `AGENTS.md` first. Commit as `[lead] Step N decision log`.
-   ```markdown
-   | ID | Source | Decision | Reason |
-   |----|--------|----------|--------|
-   | R1 | Review | Accepted | Scaler was fit on all years, which leaks test data. |
-   | R2 | Review | Rejected | apkname is an identifier; AGENTS.md says it is dropped. |
-   | T3 | Test: test_rows_2021 | Accepted | Row count wrong because the header was read as data. |
-   ```
-5. **Fix:** send only the **accepted** items to a builder session. Commit as `[builder] Fix step N review/test findings`.
-6. **Re-test:** the tester re-runs the tests and appends the new run to `tests/stepN_test_log.md`, keeping the earlier failed runs. Commit as `[tester] ...`.
+Each of Steps 1–7 had at least one full cycle: build → review → test → decide → fix → re-test.
+- **Decision logs:** I decided on every review comment and failed test (Accepted/Rejected with a reason and the fix commit) in the decision log at the end of `reviews/stepN_review.md` and in the "Failures and decisions" table of `tests/stepN_test_log.md`.
+- **Plan:** Step 0 has the original plan (`0358b4c`), its review (`fa1a958`) and the revised plan (`497db0f`).
 
-Step 0 (the plan): the builder writes `PLAN.md`, a fresh reviewer writes `reviews/step0_plan_review.md`, the lead adds the decision log, and the builder revises `PLAN.md`. Both the original and the revised plan are committed before Step 1.
-
-**Transcripts:** every agent session is exported to `transcripts/NN_YYYY-MM-DD_<role>_stepN.md`, unedited except for removing secrets or personal information.
-
-**Hand-written code:** the builder writes and edits all project code. Anything written or edited by hand is noted in the process reflection.
+**History notes** (git history is never rewritten):
+- **Commit tags:** the harness arrived after Step 2. Commits before `harness-start` (`1f2dec5`) use `[lead]`, which means the same as the harness tag `[student]`; later commits use `[student]`.
+- **What the checker sees:** the checker only looks at commits after `harness-start`. So it cannot see that the plan was written, reviewed and revised before the first code commit (`998e69b`), although the history shows it.
+- **Transcript renames:** nine early transcripts were renamed to the `NN_YYYY-MM-DD_role_stepN.md` pattern (`896a2c6`). Their old suffixes (`_prelim_*`, `_revise`, `_fix`, `_rerun`) marked preliminary reviews, fix sessions and re-runs.
+- **Reformatted reviews and logs:** the Step 0–2 reviews and test logs were reformatted to the harness template with the wording unchanged (`105a960`).
+- **Large commits:** a few commits are over 400 lines because a whole test file or the Step 7 module was written in one session task.
 
 ## How to run
-```bash
-# 1. Unzip input_data.zip into the project root so input_data/*.csv exists
-pip install -r requirements.txt
-python -m src.main
-python -m pytest tests/ -v
-```
+
+1. Install packages: `pip install -r requirements.txt` (Python 3.12).
+2. Put the dataset files in `input_data/` (unzip `input_data.zip` in the project root; the 16 CSVs are not committed).
+3. Run the whole project: `python -m src.main`. This runs Steps 1–7 in about 6 minutes and writes every table and figure to `results/`. Use `python -m src.main --skip-drift` to skip the ~2-minute Step 2 drift analysis.
+4. Run all tests: `python harness.py test all` (or `python -m pytest tests/ -q`). Logged per-step runs: `python harness.py test N`.
+
+## Results
+
+All tables and figures are committed in `results/`; each step's report is in `docs/`.
+
+| Step | Report | Key outputs |
+| --- | --- | --- |
+| 2 Drift | [`docs/step2_drift_analysis.md`](docs/step2_drift_analysis.md) | `step2_drift_mean_ks.png`, `step2_top_drifting_features.csv` |
+| 5 Overall evaluation | [`docs/step5_evaluation.md`](docs/step5_evaluation.md) | `step5_overall_metrics.csv` |
+| 6 Per-year results | [`docs/step6_test_results.md`](docs/step6_test_results.md) | `step6_per_year_metrics.csv`, `step6_accuracy_by_year.png` |
+| 7 Sustainable approach | [`docs/step7_sustainable_approach.md`](docs/step7_sustainable_approach.md) | `step7_comparison.csv`, `step7_accuracy_by_year.png` |
+
+Pooled 2017–2021 test set (45,000 apps, malware = positive class):
+
+| Classifier | Accuracy | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- |
+| Logistic Regression | 0.8366 | 0.8138 | 0.8728 | 0.8423 |
+| Random Forest | 0.8746 | 0.8372 | 0.9300 | 0.8812 |
+
+Accuracy per test year, static (trained on 2014–2016) vs. retrained yearly on a 3-year window:
+
+| Year | Static LR | Static RF | 3-year window LR | 3-year window RF |
+| --- | --- | --- | --- | --- |
+| 2017 | 0.901 | 0.958 | 0.901 | 0.958 |
+| 2018 | 0.919 | 0.943 | 0.956 | 0.962 |
+| 2019 | 0.556 | 0.583 | 0.571 | 0.564 |
+| 2020 | 0.534 | 0.562 | 0.905 | 0.942 |
+| 2021 | 0.537 | 0.570 | 0.917 | 0.931 |
+
+The static models collapse in 2019, when they label over 90% of apps as malware. Yearly retraining recovers 2020–2021, but no approach can fix the first year after the shift. See [`REPORT.md`](REPORT.md) for the recommendation.
+
+## Hand-written code
+
+None in `src/` or `tests/`: the builder agent wrote all project code and the tester agent wrote all tests. The scripts in `verification/` are independent checks written in my lead Claude Code session, not project code. See `REFLECTION.md`, question 6.
