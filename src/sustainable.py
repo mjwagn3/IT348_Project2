@@ -558,28 +558,39 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
     classifiers = list(pd.unique(results["classifier"]))
     years = sorted(int(y) for y in results["eval_year"].unique())
     lowest = float(results["accuracy"].min())
+    # Shared y range; the end-of-line labels are kept inside it (comment 8).
+    y_low, y_high = min(0.45, lowest - 0.03), 1.02
 
     fig = Figure(figsize=(4.2 * len(classifiers), 4.4))
     FigureCanvasAgg(fig)
     axes = fig.subplots(1, len(classifiers), sharey=True, squeeze=False)[0]
     for ax, name in zip(axes, classifiers):
         part = results[results["classifier"] == name]
-        end_labels: list[tuple[float, int]] = []
+        end_labels: list[tuple[float, int, str]] = []
         for approach in sorted(pd.unique(part["approach"]), key=_approach_rank):
             rows = part[part["approach"] == approach].sort_values("eval_year")
             color, marker = _APPROACH_STYLE[_approach_key(approach)]
             ax.plot(rows["eval_year"], rows["accuracy"], color=color, marker=marker,
                     linewidth=2, markersize=7, label=approach)
             last = rows.iloc[-1]
-            end_labels.append((float(last["accuracy"]), int(last["eval_year"])))
+            end_labels.append((float(last["accuracy"]), int(last["eval_year"]), color))
         # Direct labels on the last year only (not on every point), pushed
-        # apart so close values (e.g. 0.939 and 0.931) do not overlap.
+        # apart so close values (e.g. 0.939 and 0.931) do not overlap. Each
+        # label has its line's color, so a pushed label still shows which
+        # approach it belongs to (review comment 8).
+        ordered = sorted(end_labels, key=lambda item: item[0], reverse=True)
         placed: list[float] = []
-        for value, year in sorted(end_labels, reverse=True):
-            y_text = value if not placed else min(value, placed[-1] - _LABEL_GAP)
-            placed.append(y_text)
+        for value, _, _ in ordered:
+            placed.append(value if not placed else min(value, placed[-1] - _LABEL_GAP))
+        # If the stack was pushed below the axis, lift all of it back inside,
+        # then clamp every label to the visible range (review comment 8).
+        floor, ceiling = y_low + 0.01, y_high - 0.01
+        if placed and placed[-1] < floor:
+            placed = [y + (floor - placed[-1]) for y in placed]
+        placed = [min(max(y, floor), ceiling) for y in placed]
+        for (value, year, color), y_text in zip(ordered, placed):
             ax.text(year + 0.12, y_text, f"{value:.3f}", fontsize=8,
-                    color="#333333", ha="left", va="center")
+                    color=color, fontweight="bold", ha="left", va="center")
         ax.axhline(0.5, color="#999999", linewidth=1, linestyle="--")
         ax.text(years[0], 0.49, "always one class (0.5)", fontsize=8,
                 color="#666666", ha="left", va="top")
@@ -592,7 +603,7 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
         for side in ("top", "right"):
             ax.spines[side].set_visible(False)
     axes[0].set_ylabel("Accuracy")
-    axes[0].set_ylim(min(0.45, lowest - 0.03), 1.02)
+    axes[0].set_ylim(y_low, y_high)
     fig.suptitle(title, fontsize=10)
     # One shared legend below the panels (colors are fixed per approach), so
     # it never covers a line or the 0.5 reference text.
