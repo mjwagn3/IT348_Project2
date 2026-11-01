@@ -1,11 +1,17 @@
 """Entry point: ``python -m src.main``.
 
-Runs the project steps in order. So far Step 1 (Prepare the Data) and
-Step 2 (Handle Data Drift) are implemented.
+Runs the project steps in order. So far Step 1 (Prepare the Data),
+Step 2 (Handle Data Drift) and Step 3 (Preprocess Data) are implemented.
+
+Usage::
+
+    python -m src.main               # all implemented steps
+    python -m src.main --skip-drift  # skip the slow Step 2 drift analysis
 """
 
 from __future__ import annotations
 
+import argparse
 import logging
 import time
 from pathlib import Path
@@ -28,16 +34,29 @@ from src.drift import (
     tested_feature_mask,
     top_drifting_features,
 )
+from src.preprocessing import (
+    assert_disjoint_years,
+    split_by_year,
+    split_features_target,
+    summarize_split,
+)
 
 logger = logging.getLogger(__name__)
 
 
-def main(data_dir: Path | None = None, results_dir: Path | None = None) -> None:
+def main(
+    data_dir: Path | None = None,
+    results_dir: Path | None = None,
+    run_drift: bool = True,
+) -> None:
     """Run the pipeline.
 
     Args:
         data_dir: folder with the CSV files (default: ``config.DATA_DIR``).
         results_dir: folder for output tables (default: ``config.RESULTS_DIR``).
+        run_drift: run the Step 2 drift analysis (about 1.5 min). Step 2 is
+            for reporting only and nothing later depends on it, so it can be
+            skipped (``--skip-drift``) when only the later steps are needed.
     """
     # Resolve the default paths at call time, so tests can pass tmp paths.
     data_dir = Path(data_dir) if data_dir is not None else config.DATA_DIR
@@ -70,7 +89,18 @@ def main(data_dir: Path | None = None, results_dir: Path | None = None) -> None:
     # Leakage guard 7: the drift results below use every year, including the
     # test years, and are for analysis/reporting only. Nothing here is passed
     # on to the later steps, which always use all feature columns.
-    run_drift_analysis(df, results_dir)
+    if run_drift:
+        run_drift_analysis(df, results_dir)
+    else:
+        logger.info("Step 2: skipped (run_drift=False / --skip-drift)")
+
+    # --- Step 3: Preprocess Data ---------------------------------------------
+    # Split by year (train 2014-2016, test 2017-2021), separate X and y. The
+    # StandardScaler is not fitted here: it lives inside each model's
+    # Pipeline (preprocessing.make_pipeline), so it is fitted in Step 4 on
+    # the training rows only.
+    train_df, test_df = run_preprocessing(df, results_dir)
+
 
 
 # Rows per year for the year x year matrix. 3,000 is the size of the smallest
@@ -181,9 +211,70 @@ def run_drift_analysis(
     )
 
 
+def run_preprocessing(
+    df: pd.DataFrame,
+    results_dir: Path,
+    train_years: tuple[int, ...] = config.TRAIN_YEARS,
+    test_years: tuple[int, ...] = config.TEST_YEARS,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Step 3: split ``df`` by year, check the split and save its summary.
+
+    Writes ``step3_split_summary.csv`` to ``results_dir`` and returns
+    ``(train_df, test_df)``; both still hold the metadata columns, so later
+    steps can score each test year separately.
+    """
+    # Leakage guard 1 (also checked inside split_by_year): the training and
+    # test years must be disjoint and non-empty.
+    assert_disjoint_years(train_years, test_years)
+
+    # Time-based split on the year column only: no shuffle, no sampling.
+    train_df, test_df = split_by_year(df, train_years, test_years)
+
+    # Separate the features from the target. This also checks that no
+    # metadata column or apkname is a feature (guard 5) and that y is 0/1.
+    X_train, y_train = split_features_target(train_df)
+    X_test, y_test = split_features_target(test_df)
+    logger.info(
+        "Step 3: X_train %s (%s), y_train %s; X_test %s (%s), y_test %s",
+        X_train.shape, X_train.dtypes.iloc[0], y_train.shape,
+        X_test.shape, X_test.dtypes.iloc[0], y_test.shape,
+    )
+    logger.info(
+        "Step 3: train malware share %.3f, test malware share %.3f",
+        float(y_train.mean()), float(y_test.mean()),
+    )
+    # X/y are rebuilt from train_df/test_df where they are needed, so the
+    # float32 copies are not kept in memory here.
+    del X_train, y_train, X_test, y_test
+
+    # Save the split summary (totals and per year) for the Step 3 report.
+    summary = summarize_split(train_df, test_df)
+    logger.info("Step 3 split summary:\n%s", summary.to_string(index=False))
+    results_dir.mkdir(parents=True, exist_ok=True)
+    summary_path = results_dir / "step3_split_summary.csv"
+    summary.to_csv(summary_path, index=False)
+    logger.info("Saved %s", summary_path)
+    return train_df, test_df
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command-line options of ``python -m src.main``."""
+    parser = argparse.ArgumentParser(
+        prog="python -m src.main",
+        description="Run the IT348 Project 2 pipeline (Steps 1-7).",
+    )
+    parser.add_argument(
+        "--skip-drift",
+        action="store_true",
+        help="skip the Step 2 drift analysis (reporting only, about 1.5 min)",
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    main()
+    args = parse_args()
+    main(run_drift=not args.skip_drift)
