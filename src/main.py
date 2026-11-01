@@ -51,6 +51,7 @@ from src.preprocessing import (
     MODEL_STEP,
     SCALER_STEP,
     assert_disjoint_years,
+    assert_train_before_test,
     build_model_inputs,
     format_years,
     split_by_year,
@@ -451,6 +452,10 @@ def run_per_year_evaluation(
     # Leakage guard: the years scored here must not include a training year.
     scored_years = tuple(sorted(int(y) for y in test_df[config.YEAR_COLUMN].unique()))
     assert_disjoint_years(train_years, scored_years)
+    # Temporal guard (review comment 2): disjoint is not enough; every
+    # training year must come before every scored year (train on the past,
+    # test on the future).
+    assert_train_before_test(train_years, scored_years)
 
     # One row per (classifier, year); predict only, on each year's rows.
     per_year = evaluate_per_year(models, test_df)

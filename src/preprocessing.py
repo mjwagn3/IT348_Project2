@@ -83,6 +83,30 @@ def assert_disjoint_years(train_years: Sequence[int], test_years: Sequence[int])
         raise ValueError(f"Years {overlap} are in both train_years and test_years")
 
 
+
+def assert_train_before_test(train_years: Sequence[int], test_years: Sequence[int]) -> None:
+    """Check that every training year comes before every test year.
+
+    Stronger than ``assert_disjoint_years``: train {2014, 2016} and test
+    {2015} are disjoint but would test on the past. The drift experiment
+    trains on the past and tests on the future only.
+
+    Raises:
+        ValueError: if either set is empty or if
+            ``max(train_years) >= min(test_years)``.
+    """
+    train_set = {int(y) for y in train_years}
+    test_set = {int(y) for y in test_years}
+    if not train_set:
+        raise ValueError("train_years must not be empty")
+    if not test_set:
+        raise ValueError("test_years must not be empty")
+    if max(train_set) >= min(test_set):
+        raise ValueError(
+            f"Training year {max(train_set)} is not before test year "
+            f"{min(test_set)}: every training year must come before every test year"
+        )
+
 def split_by_year(
     df: pd.DataFrame,
     train_years: Sequence[int],
