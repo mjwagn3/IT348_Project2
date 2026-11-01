@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import logging
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import pandas as pd
@@ -364,7 +365,7 @@ def run_training(
 
 
 def run_evaluation(
-    models: dict[str, Pipeline],
+    models: Mapping[str, Pipeline],
     X_train: pd.DataFrame,
     y_train: pd.Series,
     X_test: pd.DataFrame,
