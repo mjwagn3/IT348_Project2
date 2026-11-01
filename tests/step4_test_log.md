@@ -105,3 +105,69 @@ PASSED tests/test_step4_models.py::test_run_training_writes_summary
 PASSED tests/test_step4_models.py::test_real_both_pipelines_fit_on_training_years
 ============================= 22 passed in 41.98s =============================
 ```
+
+### Run 2: PASSED
+
+- Time: 2026-11-01T14:03:46-06:00
+- Commit: 04aa8ae
+- Result: 22 passed in 40.61s
+- Files: test_step4_models.py
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\micha\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\micha\IT348_Project2
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collecting ... collected 22 items
+
+tests/test_step4_models.py::test_get_classifiers_has_at_least_two_real_classifiers PASSED [  4%]
+tests/test_step4_models.py::test_get_classifiers_plan_models_and_names PASSED [  9%]
+tests/test_step4_models.py::test_get_classifiers_plan_hyperparameters PASSED [ 13%]
+tests/test_step4_models.py::test_get_classifiers_dummy_only_when_requested PASSED [ 18%]
+tests/test_step4_models.py::test_get_classifiers_random_state_is_42_by_default PASSED [ 22%]
+tests/test_step4_models.py::test_get_classifiers_random_state_argument_is_used PASSED [ 27%]
+tests/test_step4_models.py::test_get_classifiers_returns_new_unfitted_objects PASSED [ 31%]
+tests/test_step4_models.py::test_train_classifiers_returns_fitted_pipelines_with_scaler_first PASSED [ 36%]
+tests/test_step4_models.py::test_each_classifier_fits_and_predicts PASSED [ 40%]
+tests/test_step4_models.py::test_predictions_use_only_the_two_class_labels PASSED [ 45%]
+tests/test_step4_models.py::test_dummy_reference_also_fits_and_predicts PASSED [ 50%]
+tests/test_step4_models.py::test_training_twice_gives_identical_predictions PASSED [ 54%]
+tests/test_step4_models.py::test_real_models_beat_most_frequent_baseline PASSED [ 59%]
+tests/test_step4_models.py::test_scaler_sees_only_training_rows PASSED   [ 63%]
+tests/test_step4_models.py::test_fit_is_called_only_with_training_rows PASSED [ 68%]
+tests/test_step4_models.py::test_train_classifiers_keeps_input_estimators_unfitted PASSED [ 72%]
+tests/test_step4_models.py::test_pipelines_do_not_share_a_scaler PASSED  [ 77%]
+tests/test_step4_models.py::test_train_classifiers_does_not_use_metadata_columns PASSED [ 81%]
+tests/test_step4_models.py::test_train_classifiers_rejects_empty_mapping PASSED [ 86%]
+tests/test_step4_models.py::test_train_classifiers_rejects_length_mismatch PASSED [ 90%]
+tests/test_step4_models.py::test_run_training_writes_summary PASSED      [ 95%]
+tests/test_step4_models.py::test_real_both_pipelines_fit_on_training_years PASSED [100%]
+
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_step4_models.py::test_get_classifiers_has_at_least_two_real_classifiers
+PASSED tests/test_step4_models.py::test_get_classifiers_plan_models_and_names
+PASSED tests/test_step4_models.py::test_get_classifiers_plan_hyperparameters
+PASSED tests/test_step4_models.py::test_get_classifiers_dummy_only_when_requested
+PASSED tests/test_step4_models.py::test_get_classifiers_random_state_is_42_by_default
+PASSED tests/test_step4_models.py::test_get_classifiers_random_state_argument_is_used
+PASSED tests/test_step4_models.py::test_get_classifiers_returns_new_unfitted_objects
+PASSED tests/test_step4_models.py::test_train_classifiers_returns_fitted_pipelines_with_scaler_first
+PASSED tests/test_step4_models.py::test_each_classifier_fits_and_predicts
+PASSED tests/test_step4_models.py::test_predictions_use_only_the_two_class_labels
+PASSED tests/test_step4_models.py::test_dummy_reference_also_fits_and_predicts
+PASSED tests/test_step4_models.py::test_training_twice_gives_identical_predictions
+PASSED tests/test_step4_models.py::test_real_models_beat_most_frequent_baseline
+PASSED tests/test_step4_models.py::test_scaler_sees_only_training_rows
+PASSED tests/test_step4_models.py::test_fit_is_called_only_with_training_rows
+PASSED tests/test_step4_models.py::test_train_classifiers_keeps_input_estimators_unfitted
+PASSED tests/test_step4_models.py::test_pipelines_do_not_share_a_scaler
+PASSED tests/test_step4_models.py::test_train_classifiers_does_not_use_metadata_columns
+PASSED tests/test_step4_models.py::test_train_classifiers_rejects_empty_mapping
+PASSED tests/test_step4_models.py::test_train_classifiers_rejects_length_mismatch
+PASSED tests/test_step4_models.py::test_run_training_writes_summary
+PASSED tests/test_step4_models.py::test_real_both_pipelines_fit_on_training_years
+============================= 22 passed in 40.61s =============================
+```
