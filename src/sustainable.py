@@ -41,10 +41,23 @@ from src.preprocessing import format_years, make_pipeline, split_features_target
 
 logger = logging.getLogger(__name__)
 
+# Sliding-window size (in years) used by ``main`` for periodic retraining.
+# Defined only here (review comment 5); ``main`` imports it.
+RETRAIN_WINDOW = 3
+
+# Prefix of every sliding-window approach name: ``retrain_window<k>``.
+RETRAIN_WINDOW_PREFIX = "retrain_window"
+
+
+def retrain_window_name(window: int) -> str:
+    """Approach name of sliding-window retraining with ``window`` years."""
+    return f"{RETRAIN_WINDOW_PREFIX}{int(window)}"
+
+
 # Approach names (the ``approach`` column), in report order.
 STATIC = "static"
 RETRAIN_EXPANDING = "retrain_expanding"
-RETRAIN_WINDOW3 = "retrain_window3"
+RETRAIN_WINDOW3 = retrain_window_name(RETRAIN_WINDOW)  # name kept for imports
 INCREMENTAL = "incremental"
 APPROACH_ORDER = (STATIC, RETRAIN_EXPANDING, RETRAIN_WINDOW3, INCREMENTAL)
 
@@ -268,7 +281,7 @@ def periodic_retraining(
     evals = _check_eval_years(eval_years)
     if window is not None and int(window) < 1:
         raise ValueError(f"window must be at least 1, got {window}")
-    approach = RETRAIN_EXPANDING if window is None else f"retrain_window{int(window)}"
+    approach = RETRAIN_EXPANDING if window is None else retrain_window_name(window)
 
     # 1. Work out the training years of every eval year first.
     plan: dict[int, list[int]] = {}
@@ -411,8 +424,17 @@ def incremental_learning(
 
 # --- Comparison tables -------------------------------------------------------
 
+def _approach_key(approach: str) -> str:
+    """Map any ``retrain_window<k>`` to the sliding-window slot (comment 5)."""
+    suffix = approach[len(RETRAIN_WINDOW_PREFIX):]
+    if approach.startswith(RETRAIN_WINDOW_PREFIX) and suffix.isdigit():
+        return RETRAIN_WINDOW3
+    return approach
+
+
 def _approach_rank(approach: str) -> int:
-    return APPROACH_ORDER.index(approach) if approach in APPROACH_ORDER else len(APPROACH_ORDER)
+    key = _approach_key(approach)
+    return APPROACH_ORDER.index(key) if key in APPROACH_ORDER else len(APPROACH_ORDER)
 
 
 def compare_approaches(results: pd.DataFrame) -> pd.DataFrame:
@@ -498,7 +520,8 @@ def summarize_timings(timings: Sequence[Mapping]) -> pd.DataFrame:
 # --- Figure ------------------------------------------------------------------
 
 # One fixed color and marker per approach (the Step 6 palette), never cycled,
-# so an approach looks the same in every panel.
+# so an approach looks the same in every panel. Any ``retrain_window<k>``
+# uses the sliding-window style (looked up through ``_approach_key``).
 _APPROACH_STYLE = {
     STATIC: ("#2a78d6", "o"),
     RETRAIN_EXPANDING: ("#eb6834", "s"),
@@ -525,7 +548,8 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
 
     if results.empty:
         raise ValueError("results must not be empty")
-    unknown = sorted(set(results["approach"]) - set(_APPROACH_STYLE))
+    unknown = sorted(a for a in set(results["approach"])
+                     if _approach_key(a) not in _APPROACH_STYLE)
     if unknown:
         raise ValueError(f"No style for approach(es) {unknown}")
 
@@ -541,11 +565,9 @@ def plot_sustainable_accuracy(results: pd.DataFrame, path: Path, title: str) -> 
     for ax, name in zip(axes, classifiers):
         part = results[results["classifier"] == name]
         end_labels: list[tuple[float, int]] = []
-        for approach in APPROACH_ORDER:
+        for approach in sorted(pd.unique(part["approach"]), key=_approach_rank):
             rows = part[part["approach"] == approach].sort_values("eval_year")
-            if rows.empty:
-                continue
-            color, marker = _APPROACH_STYLE[approach]
+            color, marker = _APPROACH_STYLE[_approach_key(approach)]
             ax.plot(rows["eval_year"], rows["accuracy"], color=color, marker=marker,
                     linewidth=2, markersize=7, label=approach)
             last = rows.iloc[-1]

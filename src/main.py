@@ -60,6 +60,7 @@ from src.preprocessing import (
 )
 from src.sustainable import (
     RETRAIN_EXPANDING,
+    RETRAIN_WINDOW,
     STATIC,
     accuracy_gain_vs_static,
     check_consecutive_years,
@@ -67,6 +68,7 @@ from src.sustainable import (
     incremental_learning,
     periodic_retraining,
     plot_sustainable_accuracy,
+    retrain_window_name,
     static_evaluation,
     summarize_timings,
 )
@@ -532,10 +534,6 @@ def _check_per_year_against_overall(per_year: pd.DataFrame, overall: pd.DataFram
     logger.info("Step 6: per-year results add up to the Step 5 pooled results")
 
 
-# Sliding-window size for periodic retraining (approach retrain_window3).
-RETRAIN_WINDOW = 3
-
-
 def run_sustainable(
     df: pd.DataFrame,
     results_dir: Path,
@@ -583,7 +581,7 @@ def run_sustainable(
         (RETRAIN_EXPANDING, lambda: periodic_retraining(
             df, classifiers, eval_years, first_train_year=train_years[0],
             timings=timings)),
-        (f"retrain_window{RETRAIN_WINDOW}", lambda: periodic_retraining(
+        (retrain_window_name(RETRAIN_WINDOW), lambda: periodic_retraining(
             df, classifiers, eval_years, first_train_year=train_years[0],
             window=RETRAIN_WINDOW, timings=timings)),
         ("incremental (+ static sgd)", lambda: incremental_learning(
