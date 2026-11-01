@@ -156,6 +156,81 @@ def accuracy_by_year_table(per_year: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
+# Fixed series colors and markers for the accuracy-by-year figure, assigned
+# in classifier order (never cycled). The markers differ too, so the lines
+# can be told apart without color (colorblind readers, grayscale print).
+_SERIES_COLORS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100")
+_SERIES_MARKERS = ("o", "s", "^", "D")
+
+
+def plot_accuracy_by_year(table: pd.DataFrame, path: Path, title: str) -> None:
+    """Save a line chart of accuracy per test year, one line per classifier.
+
+    Args:
+        table: output of ``accuracy_by_year_table`` (index = year, one
+            column per classifier).
+        path: where to write the PNG (the parent folder is created).
+        title: figure title.
+
+    Uses an explicit ``Figure`` with the Agg canvas instead of ``pyplot`` (as
+    Step 2's heatmap does), so no display is needed and the global
+    matplotlib backend is not changed.
+
+    Raises:
+        ValueError: if ``table`` is empty or has more classifiers than the
+            fixed palette (4).
+    """
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    if table.empty:
+        raise ValueError("table must not be empty")
+    if table.shape[1] > len(_SERIES_COLORS):
+        raise ValueError(
+            f"at most {len(_SERIES_COLORS)} classifiers can be plotted, "
+            f"got {table.shape[1]}"
+        )
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    years = [int(y) for y in table.index]
+
+    fig = Figure(figsize=(7, 4.5))
+    FigureCanvasAgg(fig)
+    ax = fig.add_subplot()
+    for i, name in enumerate(table.columns):
+        values = table[name].to_numpy(dtype=float)
+        ax.plot(
+            years, values, color=_SERIES_COLORS[i], marker=_SERIES_MARKERS[i],
+            linewidth=2, markersize=7, label=name,
+        )
+        # Direct labels on the first and last year only (not on every point).
+        for x, v in ((years[0], values[0]), (years[-1], values[-1])):
+            ax.annotate(
+                f"{v:.3f}", (x, v), textcoords="offset points",
+                xytext=(0, 8 if i == 0 else -14), ha="center", fontsize=8,
+                color="#333333",
+            )
+    # Reference line: a classifier that always predicts one class scores 0.5
+    # on these balanced years.
+    ax.axhline(0.5, color="#999999", linewidth=1, linestyle="--")
+    ax.text(years[0], 0.505, "always one class (0.5)", fontsize=8,
+            color="#666666", va="bottom")
+    ax.set_xticks(years, labels=[str(y) for y in years])
+    ax.set_xlabel("Test year")
+    ax.set_ylabel("Accuracy")
+    ax.set_ylim(0.45, 1.0)
+    ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
+    ax.set_axisbelow(True)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.legend(frameon=False, loc="lower left")
+    ax.set_title(title, fontsize=10)
+    fig.tight_layout()
+    fig.savefig(path, dpi=120)
+    logger.info("Saved %s", path)
+
+
 def save_table(df: pd.DataFrame, path: Path) -> None:
     """Write ``df`` to ``path`` as CSV (no index), creating the parent folder."""
     path = Path(path)
