@@ -19,12 +19,13 @@ My first builder prompt (transcript `01_2026-10-28_builder_step0.md`) gave the b
 
 ## 4. One other decision where you overrode an agent, and why
 
-In Step 7, comment 3 (transcript `36_2026-11-01_reviewer_step7.md`) said the incremental learner's scaler shifts every year, so old weights are applied to differently scaled inputs. Claude, my lead session, recommended only documenting this. I overrode it and asked for a code change (`c2c985b`): freeze the scaler after 2014-2016. I wanted to test whether this explained the unstable 2021 result (0.725). The fix (`6f7f802`, transcript `38_2026-11-01_builder_step7.md`) showed that it did not (2021: 0.729; mean 0.808 → 0.812). The drop comes from the update on the small 2020 year, which is now a finding in the report. I also overrode Claude on Step 6 comment 2 (`9c362e8`): I required that training years come *before* test years, not just that they don't overlap (fix `c9269b4`). Earlier, the Step 1 builder claimed scipy was blocked; I had it checked, scipy worked, and the drift step used it (`1c8063a`).
+In Step 7, comment 3 (transcript `36_2026-11-01_reviewer_step7.md`) said the incremental learner's scaler shifts every year, so old weights are applied to differently scaled inputs. Claude, my lead session, recommended only documenting this. I overrode it and asked for a code change (`c2c985b`): freeze the scaler after 2014-2016. I wanted to test whether this explained the unstable 2021 result (0.725). The fix (`6f7f802`, transcript `38_2026-11-01_builder_step7.md`) showed that it did not (2021: 0.729; mean 0.808 → 0.812). The drop comes from the update on the small 2020 year, which is now a finding in the report. I also overrode Claude on Step 6 comment 2 (`9c362e8`): I required that training years come *before* test years, not just that they don't overlap (fix `c9269b4`). Earlier, the Step 1 builder claimed Windows was blocking scipy. My lead session re-checked it, found scipy worked, and the drift step used it (`1c8063a`).
 
 ## 5. How you verified the agents' results (at least two results)
 
-1. **Data facts:** before Step 1, I loaded every CSV with pandas and found 9,000 rows per file for 2014-2018, not the 1,500 the assignment says. I recorded the real counts in AGENTS.md, and the tests use them.
-2. **Re-ran the code and tests myself** after each step: for example, `python -m pytest tests/ -q` for Step 1 (recorded in `reviews/step1_review.md`), and the harness's logged re-runs for every step (`python harness.py test N`).
+Most checks were run by my lead Claude session at my direction. They are all visible in `lead_session/`.
+1. **Data facts:** before Step 1, the lead session loaded every CSV with pandas and found 9,000 rows per file for 2014-2018, not the 1,500 the assignment says (`lead_session/01_2026-10-28_lead_session.md`). The real counts went into AGENTS.md, and the tests use them.
+2. **Re-ran the code and tests** after each step: for example, `python -m pytest tests/ -q` for Step 1 (recorded in `reviews/step1_review.md`), and the harness's logged re-runs for every step (`python harness.py test N`).
 3. **Recomputed a KS statistic** for Step 2 with a standalone scipy script (`f5de69b`).
 4. **Independent scripts with no project code** (`verification/`, `085f75f`):
    - 755 all-zero training features (Step 3).

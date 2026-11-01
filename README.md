@@ -18,7 +18,7 @@ This project classifies Android apps as malware or goodware from 1,848 API-call 
 - **Steps 0–2** used the role files in `.claude/agents/`.
 - **Steps 3–7** used the course harness. `python harness.py session <role> <step>` wrote each role prompt, the reviewer's diff (`.harness/diffs/`) and the transcript name, and the prompt was given to the subagent word for word, plus short student notes.
 - **Transcripts:** each transcript was exported from the subagent's log to Markdown and saved with `python harness.py save --file`. Raw `.jsonl` logs are not committed, because subagents share the lead session's id.
-- **Lead session:** my own lead session (which contains every prompt) is kept out of `transcripts/`, so no transcript contains another role's prompt.
+- **Lead session:** my own lead sessions are exported in [`lead_session/`](lead_session/) as a complete record of how I directed the agents. They contain every prompt, my decisions and the verification runs. They are kept out of `transcripts/` so that no role transcript contains another role's prompt.
 
 ## Workflow
 
