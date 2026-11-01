@@ -31,3 +31,12 @@ One row per comment above, with the same number. Decision is Accepted or Rejecte
 
 | # | Decision | Reason | Fixed in commit |
 | --- | --- | --- | --- |
+| 1 | Accepted | Fairness of the comparison depends on it: the incremental learner's eval years must follow its training years with no gap, so check it and raise a clear error (e.g. if the years are changed in the live check-in). | |
+| 2 | Accepted | The final update on 2021 is never scored, so it should be skipped; otherwise the runtime table overstates the cost of incremental learning in my report. | |
+| 3 | Accepted (code change) | Chosen over the docs-only option Claude recommended. Re-scaling with `partial_fit` each year applies old weights to differently scaled inputs, which may explain the unstable 2021 result (0.725). Freeze the incremental learner's scaler after the initial years (2014-2016), update PLAN.md, re-run, and report whether it is more stable. | |
+| 4 | Accepted | Save the Step 7 CSVs before the Step 6 consistency check, so a failure never throws away ~4 minutes of results. | |
+| 5 | Accepted | Derive the approach name from the window size (`retrain_window{k}`), so another window size does not crash the figure step; useful for the live check-in. | |
+| 6 | Rejected | Each approach stays self-contained and easy to explain; refitting 2014-2016 costs ~15 s. The report notes that the 2017 retraining row equals the static model. | – |
+| 7 | Rejected | Peak memory (~2 GB) is acceptable on this machine, and reusing matrices across approaches would couple the code. | – |
+| 8 | Accepted | The Step 7 chart is the key figure for the one-page report; each label must be colored like its line. | |
+| 9 | Rejected | Style nit only, consistent with the blank-line comments in Steps 3-5. | – |
