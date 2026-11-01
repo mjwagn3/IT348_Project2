@@ -270,6 +270,12 @@ results/               # created at runtime, gitignored
 
 **Done when:** `results/step5_overall_metrics.csv` and the table in `docs/step5_evaluation.md` come from a real run, and the Step 5 tests pass.
 
+**Step 5 additions** (recorded by the builder while building Step 5; additive, the signatures above are unchanged):
+- **`run_evaluation(models, X_train, y_train, X_test, y_test, results_dir) -> pd.DataFrame`** in `src/main.py` runs Step 5: it logs each pipeline's training-set accuracy (reference only, not saved), calls `evaluate_overall` on the pooled test rows, saves the table with `save_table` and returns it. It reuses the `X_test`/`y_test` that `main` built once in Step 3.
+- **`results/step5_overall_metrics.csv`**, one row per classifier, with exactly the `evaluate_overall` columns in this order: `classifier`, `n_rows`, `accuracy`, `precision`, `recall`, `f1`, `tn`, `fp`, `fn`, `tp`.
+- **Name constants:** `src/metrics.py` has `POSITIVE_LABEL = 1`, `LABELS = (0, 1)`, `METRIC_NAMES = ("accuracy", "precision", "recall", "f1")` and `CONFUSION_NAMES = ("tn", "fp", "fn", "tp")` (its own copy of the positive label, so it keeps no project imports, P2). `src/evaluation.py` has `OVERALL_COLUMNS`, the column order above.
+- **Input checks:** `compute_metrics` and `confusion_counts` raise `ValueError` if `y_true` is empty or `y_true` and `y_pred` differ in length. `evaluate_overall` raises `ValueError` if `models` is empty or `X_test` and `y_test` differ in length.
+
 ---
 
 ## Step 6: Test Data Prediction
