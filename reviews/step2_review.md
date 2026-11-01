@@ -34,3 +34,5 @@ _Filled in by the project lead, not the reviewer._
 | Tests | Tester (tests/step2_test_log.md) | No failures | The lead re-ran pytest: 109 passed, 4 skipped. The skips are static checks for Step 3–7 modules that don't exist yet, which is expected. |
 | T1 | Re-run test: `test_r4_duplicate_years_raise[ks_drift_years_a]` | Accepted | The R4 decision says duplicate years must raise ValueError. `drift_matrix` and `top_drifting_features` do, but `ks_drift(df, [2014, 2014], [2015])` silently treats it as [2014]. The builder missed one function, so for consistency it gets the same check. |
 | T2 | Re-run test: `test_r4_duplicate_years_raise[ks_drift_years_b]` | Accepted | Same gap as T1, in the second year list of `ks_drift`. |
+
+_Confirmed by the student on 2026-11-01 after a summary walkthrough of every row above (R1-R7, T1-T2)._
