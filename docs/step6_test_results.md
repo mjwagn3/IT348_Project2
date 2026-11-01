@@ -110,12 +110,12 @@ Step 2 measured feature drift with the KS test. Its results are compared with th
 1. **`evaluate_per_year(models, test_df)`** (`src/evaluation.py`) groups `test_df` by `year`, builds `X`/`y` for each year once with `split_features_target` (float32 features; metadata never in `X`), and calls only `predict` on each fitted pipeline. For every (classifier, year) it records `n_rows`, `compute_metrics` (accuracy, precision, recall, F1 with malware = 1, `zero_division=0`) and `confusion_counts`. It returns a long table with the columns `classifier, year, n_rows, accuracy, precision, recall, f1, tn, fp, fn, tp` (`PER_YEAR_COLUMNS`). It raises `ValueError` if `models` or `test_df` is empty or `test_df` has no `year` column.
 2. **`accuracy_by_year_table(per_year)`** pivots that table to one row per year and one column per classifier (accuracy only).
 3. **`plot_accuracy_by_year(table, path, title)`** draws the line chart (one line per classifier, different colors and markers, values labelled on the first and last year, a dashed 0.5 reference line). Like Step 2's heatmap it uses an explicit `Figure` with the Agg canvas, so it does not change the global matplotlib backend.
-4. **`run_per_year_evaluation(models, test_df, results_dir, overall)`** (`src/main.py`) checks that the scored years do not overlap the training years, runs the three functions above, checks the per-year results against the Step 5 table, logs both tables and saves the outputs.
+4. **`run_per_year_evaluation(models, test_df, results_dir, overall, train_years)`** (`src/main.py`) checks that the scored years do not overlap the training years and that every training year comes before every scored year, runs the three functions above, checks the per-year results against the Step 5 table, logs both tables and saves the outputs.
 
 ## Leakage check
 
 - The models are the Step 4 pipelines fitted on 2014–2016 only. Each test year goes only through `predict`; the scaler applies the training-year means and standard deviations. No year in 2017–2021 is used to fit anything.
-- `main` passes only the Step 3 `test_df` (2017–2021), and `run_per_year_evaluation` re-checks with `assert_disjoint_years` that no scored year is a training year. The output years are exactly 2017–2021 for both classifiers.
+- `main` passes only the Step 3 `test_df` (2017–2021), and `run_per_year_evaluation` re-checks with `assert_disjoint_years` that no scored year is a training year and with `assert_train_before_test` that every training year (the years actually present in `train_df`) comes before every scored year. The output years are exactly 2017–2021 for both classifiers.
 - No per-year result and no Step 2 result is fed back into the models, the features or the hyperparameters.
 
 ## Output files
@@ -128,4 +128,17 @@ All in `results/` (gitignored; recreated by `python -m src.main --skip-drift`, a
 
 ## Tests
 
-The existing test suite (`python -m pytest tests/ -q`) passes after this step: 237 passed, 1 skipped. The Step 6 tests themselves are written separately by the tester (`tests/test_step6_per_year.py`, `tests/step6_test_log.md`).
+The existing test suite (`python -m pytest tests/ -q`) passed after this step was first built: 237 passed, 1 skipped. After the review fixes below (and with the tester's Step 6 tests added) it passes with 262 passed, 1 skipped (the skip is a Step 7 test for `src/sustainable.py`, which does not exist yet). The Step 6 tests themselves are written separately by the tester (`tests/test_step6_per_year.py`, `tests/step6_test_log.md`).
+
+## Fixes after review
+
+The reviewer's comments 1–4 in `reviews/step6_review.md` were accepted and fixed (comment 5 needed no code change). None of them changes a result: the rerun (`python -m src.main --skip-drift`) gives the same per-year numbers as above, and the CSV columns are unchanged.
+
+| # | Fix |
+| --- | --- |
+| 1 | `run_per_year_evaluation` has a new `train_years` parameter (default `config.TRAIN_YEARS`). `main` passes the years actually present in the training rows, and the leakage guard and the figure title use them instead of the config constant. |
+| 2 | New guard `assert_train_before_test` (`src/preprocessing.py`): every training year must come before every scored year (`max(train) < min(test)`), not just be a different year. |
+| 3 | The cross-check against Step 5 first checks that both tables list the same classifiers and raises `ValueError` naming any that appear in only one. |
+| 4 | The figure is easier to read: the "always one class (0.5)" text is at the left end, the lower label of a year sits beside its point (so logistic regression's 0.537 in 2021 no longer sits on the 0.5 line), tied points no longer share the "above" position, and the y-axis floor drops below 0.45 if an accuracy is below 0.48. |
+
+The signature change and the new guard are recorded in `PLAN.md` ("Step 6 additions").
