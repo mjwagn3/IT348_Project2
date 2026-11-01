@@ -1,8 +1,9 @@
 """Entry point: ``python -m src.main``.
 
 Runs the project steps in order. So far Step 1 (Prepare the Data),
-Step 2 (Handle Data Drift), Step 3 (Preprocess Data) and Step 4 (Apply
-Machine Learning Classifiers) are implemented.
+Step 2 (Handle Data Drift), Step 3 (Preprocess Data), Step 4 (Apply
+Machine Learning Classifiers) and Step 5 (Evaluate Classifier Performance)
+are implemented.
 
 Usage::
 
@@ -36,6 +37,7 @@ from src.drift import (
     tested_feature_mask,
     top_drifting_features,
 )
+from src.evaluation import evaluate_overall, save_table
 from src.models import FIT_SECONDS_ATTR, get_classifiers, train_classifiers
 from src.preprocessing import (
     MODEL_STEP,
@@ -132,6 +134,11 @@ def main(
         X_train, y_train, results_dir, train_years=data_train_years
     )
     logger.info("Step 4: %d fitted pipelines ready: %s", len(models), list(models))
+
+    # --- Step 5: Evaluate Classifier Performance -----------------------------
+    # Score the frozen Step 4 pipelines on all test years pooled (2017-2021)
+    # with predict only. The per-year breakdown is Step 6.
+    run_evaluation(models, X_train, y_train, X_test, y_test, results_dir)
 
 
 
@@ -353,6 +360,39 @@ def run_training(
     summary.to_csv(summary_path, index=False)
     logger.info("Saved %s", summary_path)
     return models
+
+
+def run_evaluation(
+    models: dict[str, Pipeline],
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    X_test: pd.DataFrame,
+    y_test: pd.Series,
+    results_dir: Path,
+) -> pd.DataFrame:
+    """Step 5: evaluate every fitted pipeline on the pooled test rows.
+
+    Writes ``step5_overall_metrics.csv`` to ``results_dir`` (one row per
+    classifier: ``n_rows``, accuracy, precision, recall, F1 with malware = 1,
+    and the confusion counts) and returns that table. The training-set
+    accuracy is only logged, as a reference for how much the score drops on
+    the later years; it is not saved and never used to change a model.
+    """
+    # Training-set accuracy for reference (predict only, on rows the models
+    # were fitted on, so it is an optimistic upper bound).
+    for name, pipeline in models.items():
+        train_accuracy = float((pipeline.predict(X_train) == y_train.to_numpy()).mean())
+        logger.info("Step 5: %s training-set accuracy %.4f (reference only)",
+                    name, train_accuracy)
+
+    # Overall metrics on all test years together. Accuracy is the primary
+    # metric; the pooled score is weighted toward 2017-2018 (18,000 rows each
+    # vs. 3,000 for each of 2019-2021).
+    overall = evaluate_overall(models, X_test, y_test)
+    logger.info("Step 5 overall test metrics (2017-2021 pooled):\n%s",
+                overall.round(4).to_string(index=False))
+    save_table(overall, results_dir / "step5_overall_metrics.csv")
+    return overall
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
