@@ -138,3 +138,116 @@ PASSED tests/test_step7_sustainable.py::test_real_updated_models_differ_from_sta
 PASSED tests/test_step7_sustainable.py::test_real_comparison_table_matches_results
 ============================= 36 passed in 5.86s ==============================
 ```
+
+### Run 2: FAILED
+
+- Time: 2026-11-01T15:20:55-06:00
+- Commit: 39be68d
+- Result: 1 failed, 35 passed in 6.31s
+- Files: test_step7_sustainable.py
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\micha\AppData\Local\Programs\Python\Python312\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\micha\IT348_Project2
+configfile: pytest.ini
+plugins: anyio-4.15.1
+collecting ... collected 36 items
+
+tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years0-2017] PASSED [  2%]
+tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years1-2017] PASSED [  5%]
+tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years2-2017] PASSED [  8%]
+tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years3-2019] PASSED [ 11%]
+tests/test_step7_sustainable.py::test_assert_trained_before_accepts_earlier_years[train_years0-2017] PASSED [ 13%]
+tests/test_step7_sustainable.py::test_assert_trained_before_accepts_earlier_years[train_years1-2017] PASSED [ 16%]
+tests/test_step7_sustainable.py::test_assert_trained_before_accepts_earlier_years[train_years2-2019] PASSED [ 19%]
+tests/test_step7_sustainable.py::test_result_columns_and_approach_names PASSED [ 22%]
+tests/test_step7_sustainable.py::test_every_row_trained_only_on_earlier_years PASSED [ 25%]
+tests/test_step7_sustainable.py::test_expanding_and_sliding_window_years PASSED [ 27%]
+tests/test_step7_sustainable.py::test_expanding_first_year_equals_static PASSED [ 30%]
+tests/test_step7_sustainable.py::test_static_spy_fits_once_per_classifier_on_train_years_only PASSED [ 33%]
+tests/test_step7_sustainable.py::test_retraining_spy_never_sees_eval_year[None] PASSED [ 36%]
+tests/test_step7_sustainable.py::test_retraining_spy_never_sees_eval_year[3] PASSED [ 38%]
+tests/test_step7_sustainable.py::test_retraining_spy_never_sees_eval_year[1] PASSED [ 41%]
+tests/test_step7_sustainable.py::test_retraining_uses_newer_data_with_new_pipeline_each_year[None] PASSED [ 44%]
+tests/test_step7_sustainable.py::test_retraining_uses_newer_data_with_new_pipeline_each_year[3] PASSED [ 47%]
+tests/test_step7_sustainable.py::test_each_retraining_has_new_scaler_fitted_on_its_window[None] PASSED [ 50%]
+tests/test_step7_sustainable.py::test_each_retraining_has_new_scaler_fitted_on_its_window[3] PASSED [ 52%]
+tests/test_step7_sustainable.py::test_incremental_spy_scores_year_before_updating_on_it FAILED [ 55%]
+tests/test_step7_sustainable.py::test_incremental_baseline_never_updated_and_learner_updated PASSED [ 58%]
+tests/test_step7_sustainable.py::test_retraining_result_depends_on_previous_year_static_does_not PASSED [ 61%]
+tests/test_step7_sustainable.py::test_incremental_result_depends_on_previous_year_baseline_does_not PASSED [ 63%]
+tests/test_step7_sustainable.py::test_incremental_prediction_independent_of_future_years PASSED [ 66%]
+tests/test_step7_sustainable.py::test_retraining_prediction_independent_of_future_years PASSED [ 69%]
+tests/test_step7_sustainable.py::test_results_reproducible PASSED        [ 72%]
+tests/test_step7_sustainable.py::test_retraining_rejects_eval_year_without_earlier_years PASSED [ 75%]
+tests/test_step7_sustainable.py::test_static_rejects_eval_year_inside_training_years PASSED [ 77%]
+tests/test_step7_sustainable.py::test_incremental_rejects_eval_year_not_after_initial_years PASSED [ 80%]
+tests/test_step7_sustainable.py::test_compare_approaches_and_gain_tables PASSED [ 83%]
+tests/test_step7_sustainable.py::test_real_results_cover_all_approaches_and_years PASSED [ 86%]
+tests/test_step7_sustainable.py::test_real_every_row_trained_before_eval_year PASSED [ 88%]
+tests/test_step7_sustainable.py::test_real_row_counts_per_approach PASSED [ 91%]
+tests/test_step7_sustainable.py::test_real_static_matches_step6 PASSED   [ 94%]
+tests/test_step7_sustainable.py::test_real_updated_models_differ_from_static_after_first_year PASSED [ 97%]
+tests/test_step7_sustainable.py::test_real_comparison_table_matches_results PASSED [100%]
+
+================================== FAILURES ===================================
+___________ test_incremental_spy_scores_year_before_updating_on_it ____________
+
+incremental_spy = [('scaler_partial_fit', StandardScaler(), {2014}), ('scaler_partial_fit', StandardScaler(), {2015}), ('scaler_partial_...al_fit', SGDClassifier(loss='log_loss', random_state=42), {2014}), ('scaler_transform', StandardScaler(), {2015}), ...]
+
+    def test_incremental_spy_scores_year_before_updating_on_it(incremental_spy):
+        df = make_df()
+        incremental_learning(df, TRAIN_YEARS, EVAL_YEARS)
+        events = incremental_spy
+        # Scaler: the first partial_fit containing Y comes after Y was transformed
+        # for scoring by both models, and partial_fit never mixes in later years.
+        for Y in EVAL_YEARS:
+            pf_idx = [i for i, (k, _, ys) in enumerate(events) if k == "scaler_partial_fit" and Y in ys]
+            tr_idx = [i for i, (k, _, ys) in enumerate(events) if k == "scaler_transform" and Y in ys]
+>           assert pf_idx, f"scaler never partial_fit on {Y}"
+E           AssertionError: scaler never partial_fit on 2017
+E           assert []
+
+tests\test_step7_sustainable.py:362: AssertionError
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years0-2017]
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years1-2017]
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years2-2017]
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_rejects_same_or_later_years[train_years3-2019]
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_accepts_earlier_years[train_years0-2017]
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_accepts_earlier_years[train_years1-2017]
+PASSED tests/test_step7_sustainable.py::test_assert_trained_before_accepts_earlier_years[train_years2-2019]
+PASSED tests/test_step7_sustainable.py::test_result_columns_and_approach_names
+PASSED tests/test_step7_sustainable.py::test_every_row_trained_only_on_earlier_years
+PASSED tests/test_step7_sustainable.py::test_expanding_and_sliding_window_years
+PASSED tests/test_step7_sustainable.py::test_expanding_first_year_equals_static
+PASSED tests/test_step7_sustainable.py::test_static_spy_fits_once_per_classifier_on_train_years_only
+PASSED tests/test_step7_sustainable.py::test_retraining_spy_never_sees_eval_year[None]
+PASSED tests/test_step7_sustainable.py::test_retraining_spy_never_sees_eval_year[3]
+PASSED tests/test_step7_sustainable.py::test_retraining_spy_never_sees_eval_year[1]
+PASSED tests/test_step7_sustainable.py::test_retraining_uses_newer_data_with_new_pipeline_each_year[None]
+PASSED tests/test_step7_sustainable.py::test_retraining_uses_newer_data_with_new_pipeline_each_year[3]
+PASSED tests/test_step7_sustainable.py::test_each_retraining_has_new_scaler_fitted_on_its_window[None]
+PASSED tests/test_step7_sustainable.py::test_each_retraining_has_new_scaler_fitted_on_its_window[3]
+PASSED tests/test_step7_sustainable.py::test_incremental_baseline_never_updated_and_learner_updated
+PASSED tests/test_step7_sustainable.py::test_retraining_result_depends_on_previous_year_static_does_not
+PASSED tests/test_step7_sustainable.py::test_incremental_result_depends_on_previous_year_baseline_does_not
+PASSED tests/test_step7_sustainable.py::test_incremental_prediction_independent_of_future_years
+PASSED tests/test_step7_sustainable.py::test_retraining_prediction_independent_of_future_years
+PASSED tests/test_step7_sustainable.py::test_results_reproducible
+PASSED tests/test_step7_sustainable.py::test_retraining_rejects_eval_year_without_earlier_years
+PASSED tests/test_step7_sustainable.py::test_static_rejects_eval_year_inside_training_years
+PASSED tests/test_step7_sustainable.py::test_incremental_rejects_eval_year_not_after_initial_years
+PASSED tests/test_step7_sustainable.py::test_compare_approaches_and_gain_tables
+PASSED tests/test_step7_sustainable.py::test_real_results_cover_all_approaches_and_years
+PASSED tests/test_step7_sustainable.py::test_real_every_row_trained_before_eval_year
+PASSED tests/test_step7_sustainable.py::test_real_row_counts_per_approach
+PASSED tests/test_step7_sustainable.py::test_real_static_matches_step6
+PASSED tests/test_step7_sustainable.py::test_real_updated_models_differ_from_static_after_first_year
+PASSED tests/test_step7_sustainable.py::test_real_comparison_table_matches_results
+FAILED tests/test_step7_sustainable.py::test_incremental_spy_scores_year_before_updating_on_it
+======================== 1 failed, 35 passed in 6.31s =========================
+```
