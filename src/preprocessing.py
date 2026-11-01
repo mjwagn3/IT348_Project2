@@ -112,9 +112,12 @@ def split_by_year(
     if missing:
         raise ValueError(f"Requested year(s) {missing} have no rows in df")
 
-    # 3. Filter on the year column only (no random split, guard 4).
-    train_df = df.loc[df[YEAR_COLUMN].isin(train_set)].copy()
-    test_df = df.loc[df[YEAR_COLUMN].isin(test_set)].copy()
+    # 3. Filter on the year column only (no random split, guard 4). Boolean
+    #    indexing already returns new frames, so no extra .copy() is made
+    #    (an extra copy would briefly hold the feature matrix once more;
+    #    review comment 1).
+    train_df = df.loc[df[YEAR_COLUMN].isin(train_set)]
+    test_df = df.loc[df[YEAR_COLUMN].isin(test_set)]
 
     # 4. Guard 2: check the rows themselves, not only the year lists.
     _check_part_years(train_df, train_set, "train")
@@ -170,6 +173,29 @@ def split_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     # Cast the integer counts to float32 for the scaler and the models.
     X = df[feature_columns].astype(MODEL_DTYPE)
     return X, y.copy()
+
+
+def build_model_inputs(
+    train_df: pd.DataFrame,
+    test_df: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
+    """Build ``X_train, y_train, X_test, y_test`` once from a year split.
+
+    Calls ``split_features_target`` on each part, so the float32 feature
+    matrices are built a single time in Step 3 and then reused by the later
+    steps instead of being rebuilt (review comment 1).
+
+    Raises:
+        ValueError: from ``split_features_target`` (see there).
+    """
+    X_train, y_train = split_features_target(train_df)
+    X_test, y_test = split_features_target(test_df)
+    logger.info(
+        "Model inputs: X_train %s (%s), y_train %s; X_test %s (%s), y_test %s",
+        X_train.shape, X_train.dtypes.iloc[0], y_train.shape,
+        X_test.shape, X_test.dtypes.iloc[0], y_test.shape,
+    )
+    return X_train, y_train, X_test, y_test
 
 
 def make_pipeline(model: BaseEstimator) -> Pipeline:

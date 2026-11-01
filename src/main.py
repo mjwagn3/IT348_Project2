@@ -36,8 +36,8 @@ from src.drift import (
 )
 from src.preprocessing import (
     assert_disjoint_years,
+    build_model_inputs,
     split_by_year,
-    split_features_target,
     summarize_split,
 )
 
@@ -100,6 +100,12 @@ def main(
     # Pipeline (preprocessing.make_pipeline), so it is fitted in Step 4 on
     # the training rows only.
     train_df, test_df = run_preprocessing(df, results_dir)
+
+    # Separate the features from the target once (float32 X, 0/1 y). This
+    # also checks that no metadata column or apkname is a feature (guard 5)
+    # and that y is 0/1. Step 4 trains on X_train/y_train; the test parts
+    # are reused by Steps 5-6 instead of being cast again (review comment 1).
+    X_train, y_train, X_test, y_test = build_model_inputs(train_df, test_df)
 
 
 
@@ -230,22 +236,17 @@ def run_preprocessing(
     # Time-based split on the year column only: no shuffle, no sampling.
     train_df, test_df = split_by_year(df, train_years, test_years)
 
-    # Separate the features from the target. This also checks that no
-    # metadata column or apkname is a feature (guard 5) and that y is 0/1.
-    X_train, y_train = split_features_target(train_df)
-    X_test, y_test = split_features_target(test_df)
+    # Log the sizes from the split frames themselves. X/y are not built here
+    # just for logging (review comment 1); main builds them once with
+    # build_model_inputs and keeps them for the later steps.
     logger.info(
-        "Step 3: X_train %s (%s), y_train %s; X_test %s (%s), y_test %s",
-        X_train.shape, X_train.dtypes.iloc[0], y_train.shape,
-        X_test.shape, X_test.dtypes.iloc[0], y_test.shape,
+        "Step 3: train %d rows x %d features, malware share %.3f; "
+        "test %d rows x %d features, malware share %.3f",
+        len(train_df), len(get_feature_columns(train_df)),
+        float(train_df[config.LABEL_COLUMN].mean()),
+        len(test_df), len(get_feature_columns(test_df)),
+        float(test_df[config.LABEL_COLUMN].mean()),
     )
-    logger.info(
-        "Step 3: train malware share %.3f, test malware share %.3f",
-        float(y_train.mean()), float(y_test.mean()),
-    )
-    # X/y are rebuilt from train_df/test_df where they are needed, so the
-    # float32 copies are not kept in memory here.
-    del X_train, y_train, X_test, y_test
 
     # Save the split summary (totals and per year) for the Step 3 report.
     summary = summarize_split(train_df, test_df)
