@@ -198,6 +198,10 @@ def plot_accuracy_by_year(table: pd.DataFrame, path: Path, title: str) -> None:
     fig = Figure(figsize=(7, 4.5))
     FigureCanvasAgg(fig)
     ax = fig.add_subplot()
+    # The one classifier per edge year whose label goes above its point: the
+    # first column with the highest accuracy, so tied points do not all get
+    # the "above" offset and overlap (review comment 4).
+    top_name = {x: table.loc[x].astype(float).idxmax() for x in (years[0], years[-1])}
     for i, name in enumerate(table.columns):
         values = table[name].to_numpy(dtype=float)
         ax.plot(
@@ -205,25 +209,37 @@ def plot_accuracy_by_year(table: pd.DataFrame, path: Path, title: str) -> None:
             linewidth=2, markersize=7, label=name,
         )
         # Direct labels on the first and last year only (not on every point):
-        # above the point for the best classifier in that year, below it for
-        # the others, so the labels of close lines do not overlap.
+        # above the point for the best classifier in that year, beside it
+        # (outside the lines: left of the first year, right of the last) for
+        # the others. A label below the point could sit on the 0.5 line when
+        # drift pushes accuracy toward 0.5 (review comment 4).
         for x in (years[0], years[-1]):
             v = float(table.loc[x, name])
-            is_top = v >= float(table.loc[x].max())
+            if name == top_name[x]:
+                offset, ha = (0, 9), "center"
+            elif x == years[0]:
+                offset, ha = (-9, -3), "right"
+            else:
+                offset, ha = (9, -3), "left"
             ax.annotate(
                 f"{v:.3f}", (x, v), textcoords="offset points",
-                xytext=(0, 9 if is_top else -16), ha="center", fontsize=8,
-                color="#333333",
+                xytext=offset, ha=ha, fontsize=8, color="#333333",
             )
     # Reference line: a classifier that always predicts one class scores 0.5
-    # on these balanced years.
+    # on these balanced years. Its text sits at the left end, below the line,
+    # away from the last-year labels where accuracy drops toward 0.5.
     ax.axhline(0.5, color="#999999", linewidth=1, linestyle="--")
-    ax.text(years[-1], 0.49, "always one class (0.5)", fontsize=8,
-            color="#666666", ha="right", va="top")
+    ax.text(years[0], 0.49, "always one class (0.5)", fontsize=8,
+            color="#666666", ha="left", va="top")
     ax.set_xticks(years, labels=[str(y) for y in years])
+    # Room on both sides for the labels beside the first and last points.
+    ax.set_xlim(years[0] - 0.6, years[-1] + 0.6)
     ax.set_xlabel("Test year")
     ax.set_ylabel("Accuracy")
-    ax.set_ylim(0.45, 1.02)
+    # The floor is 0.45, or lower if an accuracy is below 0.48, so no point
+    # is ever cut off (review comment 4).
+    lowest = float(table.astype(float).min().min())
+    ax.set_ylim(min(0.45, lowest - 0.03), 1.02)
     ax.grid(axis="y", color="#e5e5e5", linewidth=0.8)
     ax.set_axisbelow(True)
     for side in ("top", "right"):
