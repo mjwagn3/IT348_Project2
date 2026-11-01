@@ -115,11 +115,21 @@ def main(
 
     # --- Step 4: Apply Machine Learning Classifiers --------------------------
     # Train Logistic Regression and Random Forest, each in its own
-    # StandardScaler + model Pipeline, on the training years only (guard 1 is
-    # re-checked first). The fitted pipelines stay in memory for Steps 5-6.
-    assert_disjoint_years(config.TRAIN_YEARS, config.TEST_YEARS)
+    # StandardScaler + model Pipeline, on the training years only. The
+    # fitted pipelines stay in memory for Steps 5-6.
+    # Guard 1 re-check on the data itself (review comment 2): compare the
+    # year values actually present in the train and test rows, not the config
+    # constants. The train_years label for the summary is derived from the
+    # same rows, so it always describes what X_train really contains.
+    data_train_years = tuple(
+        sorted(int(y) for y in train_df[config.YEAR_COLUMN].unique())
+    )
+    data_test_years = tuple(
+        sorted(int(y) for y in test_df[config.YEAR_COLUMN].unique())
+    )
+    assert_disjoint_years(data_train_years, data_test_years)
     models = run_training(
-        X_train, y_train, results_dir, train_years=config.TRAIN_YEARS
+        X_train, y_train, results_dir, train_years=data_train_years
     )
     logger.info("Step 4: %d fitted pipelines ready: %s", len(models), list(models))
 
@@ -287,6 +297,10 @@ def run_training(
     ``results_dir`` (one row per classifier: training years, rows, features,
     fit time, scaler rows seen, iterations for Logistic Regression) and
     returns the fitted pipelines keyed by classifier name.
+
+    ``train_years`` is only the label written to the CSV (``X_train`` has no
+    ``year`` column), so it must describe the rows in ``X_train``; ``main``
+    derives it from the ``year`` column of the training rows.
     """
     models: dict[str, Pipeline] = {}
     rows = []
