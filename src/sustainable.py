@@ -319,7 +319,8 @@ def incremental_learning(
     2. A copy of that state is the never-updated baseline (``static``/``sgd``).
     3. For each eval year ``Y`` (ascending) both models are scored on ``Y``
        first; only then are the scaler and the incremental model updated
-       with ``partial_fit`` on ``Y``.
+       with ``partial_fit`` on ``Y``. There is no update after the last eval
+       year, because no later year would be scored with it.
 
     ``class_weight`` is not used: ``partial_fit`` does not support
     ``"balanced"`` (every year here is balanced anyway).
@@ -384,7 +385,12 @@ def incremental_learning(
         assert_trained_before(initial, year)
         static_rows.append(_result_row(STATIC, SGD, year, initial, n_initial, y_eval,
                                 static_model.predict(static_scaler.transform(X_eval))))
-        # 3b. Only now update the scaler and the model on Y.
+        # 3b. Only now update the scaler and the model on Y. After the last
+        # eval year no later year is scored, so that update would never be
+        # used; it is skipped so the runtime table counts only needed
+        # updates (review comment 2).
+        if year == evals[-1]:
+            break
         start = time.perf_counter()
         scaler.partial_fit(X_eval)
         X, y = permuted(year)
