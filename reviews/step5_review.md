@@ -27,7 +27,7 @@ One row per comment above, with the same number. Decision is Accepted or Rejecte
 
 | # | Decision | Reason | Fixed in commit |
 | --- | --- | --- | --- |
-| 1 | Accepted | Steps 6 and 7 reuse `metrics.py` on many year slices; a label outside {0, 1} must raise a clear error instead of silently dropping out of the confusion counts. | |
-| 2 | Accepted | Compute training accuracy through `compute_metrics` so it gets the same checks, and reword the "optimistic upper bound" comment, which is not guaranteed. | |
+| 1 | Accepted | Steps 6 and 7 reuse `metrics.py` on many year slices; a label outside {0, 1} must raise a clear error instead of silently dropping out of the confusion counts. | 68a3a3d |
+| 2 | Accepted | Compute training accuracy through `compute_metrics` so it gets the same checks, and reword the "optimistic upper bound" comment, which is not guaranteed. | 2d7a4e6 |
 | 3 | Rejected | Style nit only (same as Step 3 and Step 4 comment 4); `src/main.py` changes again in Steps 6 and 7. | – |
-| 4 | Accepted | One-word change that makes the type hint match PLAN.md and `evaluate_overall` (`Mapping[str, Pipeline]`). | |
+| 4 | Accepted | One-word change that makes the type hint match PLAN.md and `evaluate_overall` (`Mapping[str, Pipeline]`). | 9934ef8 |
