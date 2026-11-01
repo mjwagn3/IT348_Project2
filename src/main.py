@@ -38,6 +38,7 @@ from src.drift import (
     top_drifting_features,
 )
 from src.evaluation import evaluate_overall, save_table
+from src.metrics import compute_metrics
 from src.models import FIT_SECONDS_ATTR, get_classifiers, train_classifiers
 from src.preprocessing import (
     MODEL_STEP,
@@ -378,10 +379,12 @@ def run_evaluation(
     accuracy is only logged, as a reference for how much the score drops on
     the later years; it is not saved and never used to change a model.
     """
-    # Training-set accuracy for reference (predict only, on rows the models
-    # were fitted on, so it is an optimistic upper bound).
+    # Training-set accuracy for reference (predict only). It is computed
+    # through compute_metrics, so it gets the same length and label checks as
+    # the test metrics. It is usually optimistic (rows the model was fitted
+    # on), but not guaranteed to be higher than the test accuracy.
     for name, pipeline in models.items():
-        train_accuracy = float((pipeline.predict(X_train) == y_train.to_numpy()).mean())
+        train_accuracy = compute_metrics(y_train, pipeline.predict(X_train))["accuracy"]
         logger.info("Step 5: %s training-set accuracy %.4f (reference only)",
                     name, train_accuracy)
 
