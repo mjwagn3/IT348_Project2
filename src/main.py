@@ -2,8 +2,8 @@
 
 Runs the project steps in order. So far Step 1 (Prepare the Data),
 Step 2 (Handle Data Drift), Step 3 (Preprocess Data), Step 4 (Apply
-Machine Learning Classifiers) and Step 5 (Evaluate Classifier Performance)
-are implemented.
+Machine Learning Classifiers), Step 5 (Evaluate Classifier Performance)
+and Step 6 (Test Data Prediction) are implemented.
 
 Usage::
 
@@ -38,7 +38,13 @@ from src.drift import (
     tested_feature_mask,
     top_drifting_features,
 )
-from src.evaluation import evaluate_overall, save_table
+from src.evaluation import (
+    accuracy_by_year_table,
+    evaluate_overall,
+    evaluate_per_year,
+    plot_accuracy_by_year,
+    save_table,
+)
 from src.metrics import compute_metrics
 from src.models import FIT_SECONDS_ATTR, get_classifiers, train_classifiers
 from src.preprocessing import (
@@ -140,8 +146,13 @@ def main(
     # --- Step 5: Evaluate Classifier Performance -----------------------------
     # Score the frozen Step 4 pipelines on all test years pooled (2017-2021)
     # with predict only. The per-year breakdown is Step 6.
-    run_evaluation(models, X_train, y_train, X_test, y_test, results_dir)
+    overall = run_evaluation(models, X_train, y_train, X_test, y_test, results_dir)
 
+    # --- Step 6: Test Data Prediction ----------------------------------------
+    # Score the same frozen pipelines on each test year separately (predict
+    # only). Only test_df (2017-2021) is passed, so no training year is
+    # scored here.
+    run_per_year_evaluation(models, test_df, results_dir, overall=overall)
 
 
 # Rows per year for the year x year matrix. 3,000 is the size of the smallest
@@ -397,6 +408,78 @@ def run_evaluation(
                 overall.round(4).to_string(index=False))
     save_table(overall, results_dir / "step5_overall_metrics.csv")
     return overall
+
+
+# Tolerance for the check that the per-year results add up to the Step 5
+# pooled results (row-weighted mean of the per-year accuracies).
+_POOLED_ACCURACY_TOLERANCE = 1e-9
+
+
+def run_per_year_evaluation(
+    models: Mapping[str, Pipeline],
+    test_df: pd.DataFrame,
+    results_dir: Path,
+    overall: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Step 6: evaluate every fitted pipeline on each test year separately.
+
+    Writes ``step6_per_year_metrics.csv`` (long: one row per classifier and
+    year, the ``evaluate_per_year`` columns), ``step6_accuracy_by_year.csv``
+    (wide: rows = years, columns = classifiers) and
+    ``step6_accuracy_by_year.png`` to ``results_dir`` and returns the long
+    table.
+
+    If ``overall`` (the Step 5 table) is given, the per-year rows are checked
+    against it: per classifier, the year row counts and confusion counts must
+    sum to the pooled ones, and the row-weighted mean of the per-year
+    accuracies must equal the pooled accuracy. A mismatch raises
+    ``ValueError``, because it would mean the two steps scored different rows.
+    """
+    # Leakage guard: the years scored here must not include a training year.
+    scored_years = tuple(sorted(int(y) for y in test_df[config.YEAR_COLUMN].unique()))
+    assert_disjoint_years(config.TRAIN_YEARS, scored_years)
+
+    # One row per (classifier, year); predict only, on each year's rows.
+    per_year = evaluate_per_year(models, test_df)
+    logger.info("Step 6 per-year test metrics:\n%s",
+                per_year.round(4).to_string(index=False))
+
+    if overall is not None:
+        _check_per_year_against_overall(per_year, overall)
+
+    # Wide accuracy table (primary metric) for the report and for Step 7.
+    accuracy = accuracy_by_year_table(per_year)
+    logger.info("Step 6 accuracy by test year:\n%s", accuracy.round(4).to_string())
+
+    save_table(per_year, results_dir / "step6_per_year_metrics.csv")
+    save_table(accuracy.reset_index(), results_dir / "step6_accuracy_by_year.csv")
+    plot_accuracy_by_year(
+        accuracy,
+        results_dir / "step6_accuracy_by_year.png",
+        f"Accuracy per test year (models trained on "
+        f"{format_years(config.TRAIN_YEARS)}, never updated)",
+    )
+    return per_year
+
+
+def _check_per_year_against_overall(per_year: pd.DataFrame, overall: pd.DataFrame) -> None:
+    """Raise ``ValueError`` if the per-year rows do not add up to the Step 5 rows."""
+    for _, pooled in overall.iterrows():
+        name = pooled["classifier"]
+        rows = per_year[per_year["classifier"] == name]
+        for column in ("n_rows", "tn", "fp", "fn", "tp"):
+            if int(rows[column].sum()) != int(pooled[column]):
+                raise ValueError(
+                    f"Step 6 {name}: per-year {column} sums to "
+                    f"{int(rows[column].sum())}, Step 5 has {int(pooled[column])}"
+                )
+        weighted = float((rows["accuracy"] * rows["n_rows"]).sum() / rows["n_rows"].sum())
+        if abs(weighted - float(pooled["accuracy"])) > _POOLED_ACCURACY_TOLERANCE:
+            raise ValueError(
+                f"Step 6 {name}: row-weighted per-year accuracy {weighted:.10f} "
+                f"!= Step 5 accuracy {float(pooled['accuracy']):.10f}"
+            )
+    logger.info("Step 6: per-year results add up to the Step 5 pooled results")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
