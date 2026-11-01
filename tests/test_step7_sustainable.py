@@ -154,10 +154,24 @@ def pipeline_spy(monkeypatch):
     return events
 
 
+class EventLog(list):
+    """A list of spy events plus the scaler ``mean_`` seen at each transform."""
+
+    def __init__(self):
+        super().__init__()
+        self.transform_means: dict[int, np.ndarray] = {}
+
+
 @pytest.fixture
 def incremental_spy(monkeypatch):
-    """Record scaler/SGD calls: (event, object, years)."""
-    events: list[tuple] = []
+    """Record scaler/SGD calls: (event, object, years).
+
+    ``StandardScaler.fit`` calls ``partial_fit`` internally, so the
+    ``scaler_partial_fit`` events also catch any full refit of the scaler.
+    For each ``scaler_transform`` event, the scaler's ``mean_`` at that moment
+    is stored in ``events.transform_means[event_index]``.
+    """
+    events = EventLog()
     o_s_pf, o_s_tr = StandardScaler.partial_fit, StandardScaler.transform
     o_m_pf, o_m_pr = SGDClassifier.partial_fit, SGDClassifier.predict
 
@@ -166,6 +180,7 @@ def incremental_spy(monkeypatch):
         return o_s_pf(self, X, y, **kw)
 
     def s_tr(self, X, *a, **kw):
+        events.transform_means[len(events)] = np.array(self.mean_, dtype=float, copy=True)
         events.append(("scaler_transform", self, years_in(X)))
         return o_s_tr(self, X, *a, **kw)
 
@@ -351,30 +366,54 @@ def test_each_retraining_has_new_scaler_fitted_on_its_window(pipeline_spy, windo
 
 
 def test_incremental_spy_scores_year_before_updating_on_it(incremental_spy):
+    """PLAN Step 7 decisions: score Y first, then partial_fit the SGD on Y;
+    no update after the last eval year; the scaler is fitted on the initial
+    years only and then frozen (never partial_fit or refitted on an eval year).
+    """
     df = make_df()
     incremental_learning(df, TRAIN_YEARS, EVAL_YEARS)
     events = incremental_spy
-    # Scaler: the first partial_fit containing Y comes after Y was transformed
-    # for scoring by both models, and partial_fit never mixes in later years.
-    for Y in EVAL_YEARS:
-        pf_idx = [i for i, (k, _, ys) in enumerate(events) if k == "scaler_partial_fit" and Y in ys]
-        tr_idx = [i for i, (k, _, ys) in enumerate(events) if k == "scaler_transform" and Y in ys]
-        assert pf_idx, f"scaler never partial_fit on {Y}"
-        assert sum(i < pf_idx[0] for i in tr_idx) >= 2, f"{Y} not scored by both models before update"
-    # SGD: every predict on Y happens before any partial_fit on Y; two predicts per Y.
-    for Y in EVAL_YEARS:
+    first_pred = next(i for i, e in enumerate(events) if e[0] == "sgd_predict")
+
+    # Scaler: only ever (partial_)fitted on the initial years, all before the
+    # first prediction, and never again afterwards (frozen).
+    scaler_fits = [(i, ys) for i, (k, _, ys) in enumerate(events) if k == "scaler_partial_fit"]
+    assert scaler_fits, "scaler never fitted"
+    assert set().union(*(ys for _, ys in scaler_fits)) == set(TRAIN_YEARS)
+    assert all(i < first_pred for i, _ in scaler_fits), "scaler was updated after scoring started"
+    # The frozen scaler's mean_ when scoring each eval year is the mean of
+    # the initial years only.
+    initial_mean = df.loc[df[config.YEAR_COLUMN].isin(TRAIN_YEARS), FEATURES].astype(np.float64).mean()
+    eval_transforms = [
+        i for i, (k, _, ys) in enumerate(events)
+        if k == "scaler_transform" and ys & set(EVAL_YEARS)
+    ]
+    assert eval_transforms, "eval years were never scaled"
+    for i in eval_transforms:
+        np.testing.assert_allclose(events.transform_means[i], initial_mean.to_numpy(), rtol=1e-5)
+
+    # SGD: both models score Y; every predict on Y comes before any
+    # partial_fit on Y; the learner is partial_fit on Y before it scores Y+1,
+    # for every eval year except the last, which is never learned.
+    for pos, Y in enumerate(EVAL_YEARS):
         pr = [i for i, (k, _, ys) in enumerate(events) if k == "sgd_predict" and Y in ys]
         pf = [i for i, (k, _, ys) in enumerate(events) if k == "sgd_partial_fit" and Y in ys]
         assert len(pr) == 2, f"expected static + incremental predictions on {Y}, got {len(pr)}"
+        if Y == EVAL_YEARS[-1]:
+            assert not pf, f"no partial_fit expected after the last eval year {Y}"
+            continue
         assert pf, f"incremental model never partial_fit on {Y}"
-        assert max(pr) < min(pf)
-    # Only the initial and eval years are ever used for training, and the
-    # initial years are all used before the first prediction.
-    first_pred = next(i for i, e in enumerate(events) if e[0] == "sgd_predict")
+        assert max(pr) < min(pf), f"{Y} was learned before it was scored"
+        next_pr = [i for i, (k, _, ys) in enumerate(events)
+                   if k == "sgd_predict" and EVAL_YEARS[pos + 1] in ys]
+        assert max(pf) < min(next_pr), f"{Y} not learned before scoring {EVAL_YEARS[pos + 1]}"
+
+    # Initial SGD training uses exactly the initial years, before any
+    # prediction; nothing outside initial + eval years is ever learned.
     initial_fit_years = set().union(*(ys for k, _, ys in events[:first_pred] if k == "sgd_partial_fit"))
     assert initial_fit_years == set(TRAIN_YEARS)
-    initial_scaler_years = set().union(*(ys for k, _, ys in events[:first_pred] if k == "scaler_partial_fit"))
-    assert initial_scaler_years == set(TRAIN_YEARS)
+    all_fit_years = set().union(*(ys for k, _, ys in events if k == "sgd_partial_fit"))
+    assert all_fit_years == set(TRAIN_YEARS) | set(EVAL_YEARS[:-1])
 
 
 def test_incremental_baseline_never_updated_and_learner_updated(incremental_spy):
@@ -485,6 +524,35 @@ def test_incremental_rejects_eval_year_not_after_initial_years():
     df = make_df()
     with pytest.raises(ValueError):
         incremental_learning(df, TRAIN_YEARS, [2016, 2017])
+
+
+@pytest.mark.parametrize("eval_years", [[2017, 2019], [2018, 2019], [2018]])
+def test_incremental_rejects_gap_in_eval_years(eval_years):
+    """PLAN Step 7 decisions: eval years must be consecutive and start right
+    after the initial years (the learner only learns from years it scored)."""
+    df = make_df()
+    with pytest.raises(ValueError):
+        incremental_learning(df, TRAIN_YEARS, eval_years)
+
+
+def test_incremental_accepts_consecutive_eval_years():
+    df = make_df()
+    result = incremental_learning(df, TRAIN_YEARS, [2017, 2018])
+    assert sorted(set(result["eval_year"])) == [2017, 2018]
+
+
+@pytest.mark.parametrize("window", [1, 2, 3])
+def test_sliding_window_approach_name_follows_window(window):
+    """The sliding-window approach is named ``retrain_window<k>`` (PLAN uses
+    ``retrain_window3`` for k = 3); the expanding window is ``retrain_expanding``."""
+    df = make_df()
+    sliding = periodic_retraining(df, classifiers(), [2017, 2018], first_train_year=2014, window=window)
+    assert set(sliding["approach"]) == {f"retrain_window{window}"}
+    for _, row in sliding.iterrows():
+        Y = row["eval_year"]
+        assert parse_years(row["train_years"]) == list(range(Y - window, Y))
+    expanding = periodic_retraining(df, classifiers(), [2017], first_train_year=2014)
+    assert set(expanding["approach"]) == {"retrain_expanding"}
 
 
 # ---------------------------------------------------------------------------
