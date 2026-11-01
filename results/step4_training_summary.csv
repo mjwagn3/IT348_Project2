@@ -1,0 +1,3 @@
+classifier,estimator,train_years,n_rows,n_features,scaler_n_samples_seen,fit_seconds,n_iter,max_iter
+logistic_regression,LogisticRegression,2014-2016,54000,1848,54000,6.8,173,1000
+random_forest,RandomForestClassifier,2014-2016,54000,1848,54000,5.03,,

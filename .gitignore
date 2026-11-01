@@ -3,7 +3,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 input_data/
-results/
 
 # Harness working files (prompts, diffs, current session)
 .harness/

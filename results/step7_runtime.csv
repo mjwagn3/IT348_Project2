@@ -1,0 +1,9 @@
+approach,classifier,n_fits,rows_fitted,fit_seconds
+static,logistic_regression,1,54000,6.262908700038679
+static,random_forest,1,54000,4.928241400048137
+retrain_expanding,logistic_regression,5,405000,65.62662950006779
+retrain_expanding,random_forest,5,405000,44.96380070003215
+retrain_window3,logistic_regression,5,225000,35.93397030001506
+retrain_window3,random_forest,5,225000,24.404573199921288
+static,sgd,1,54000,2.4640919999219477
+incremental,sgd,4,42000,1.0394493999192491
