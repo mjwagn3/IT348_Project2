@@ -23,8 +23,8 @@ One row per comment above, with the same number. Decision is Accepted or Rejecte
 
 | # | Decision | Reason | Fixed in commit |
 | --- | --- | --- | --- |
-| 1 | Accepted | Consistent with my Step 4 decision (comment 2): the leakage guard and the figure title must use the years actually present in the training data, not the config constant. | |
-| 2 | Accepted | Against Claude's recommendation (it suggested leaving this to Step 7). The point of the experiment is train on the past, test on the future, so Step 6 should enforce that every training year comes before every scored year, not just that the sets are disjoint. | |
-| 3 | Accepted | Cheap, and it matters if a third classifier is added (e.g. in the live check-in): the Step 5 and Step 6 tables must list the same classifiers. | |
-| 4 | Accepted | The per-year chart will go in the final report, so labels must be readable and low accuracies must not be cut off. | |
+| 1 | Accepted | Consistent with my Step 4 decision (comment 2): the leakage guard and the figure title must use the years actually present in the training data, not the config constant. | a89bd29 |
+| 2 | Accepted | Against Claude's recommendation (it suggested leaving this to Step 7). The point of the experiment is train on the past, test on the future, so Step 6 should enforce that every training year comes before every scored year, not just that the sets are disjoint. | c9269b4 |
+| 3 | Accepted | Cheap, and it matters if a third classifier is added (e.g. in the live check-in): the Step 5 and Step 6 tables must list the same classifiers. | 672cfd8 |
+| 4 | Accepted | The per-year chart will go in the final report, so labels must be readable and low accuracies must not be cut off. | 6c3482b |
 | 5 | Accepted (no code change) | Covered by the tester: the real-data test in `tests/test_step6_per_year.py` checks that the saved per-year CSV has exactly the years 2017-2021 with the expected row counts (65d1fe3). | – |
