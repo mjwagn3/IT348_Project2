@@ -301,6 +301,13 @@ results/               # created at runtime, gitignored
 
 **Done when:** The per-year tables come from a real run, `docs/step6_test_results.md` describes the trend over the years, and the Step 6 tests pass.
 
+**Step 6 additions** (recorded by the builder while building Step 6; additive, the signatures above are unchanged):
+- **Figure (student request):** the assignment's submission asks for "tables or figures ... including performance across years", so Step 6 also saves **`results/step6_accuracy_by_year.png`**: accuracy per test year, one line per classifier, with a dashed 0.5 reference line (the score of always predicting one class on these balanced years). It is drawn by `plot_accuracy_by_year(table: pd.DataFrame, path: Path, title: str) -> None` in `src/evaluation.py` from the `accuracy_by_year_table` output, with an explicit `Figure` and the Agg canvas like Step 2's heatmap, so the global matplotlib backend is not changed. Lines differ in color and marker; at most 4 classifiers (`ValueError` otherwise).
+- **`run_per_year_evaluation(models, test_df, results_dir, overall=None) -> pd.DataFrame`** in `src/main.py` runs Step 6 on the Step 3 `test_df` (2017–2021 only). It checks that the scored years are disjoint from `TRAIN_YEARS` (guard 1), calls `evaluate_per_year` and `accuracy_by_year_table`, and saves `step6_per_year_metrics.csv`, `step6_accuracy_by_year.csv` (columns `year`, then one per classifier) and the PNG. Given the Step 5 table (`overall`), it raises `ValueError` unless, per classifier, the per-year `n_rows`/`tn`/`fp`/`fn`/`tp` sum to the pooled values and the row-weighted mean of the per-year accuracies equals the pooled accuracy (within 1e-9).
+- **`PER_YEAR_COLUMNS`** in `src/evaluation.py` is the column order of the long table: `classifier`, `year`, `n_rows`, `accuracy`, `precision`, `recall`, `f1`, `tn`, `fp`, `fn`, `tp`. Rows are in `models` order, then by year ascending. `accuracy_by_year_table` returns index `year` (ascending) and the classifiers as columns in input order.
+- **Input checks:** `evaluate_per_year` raises `ValueError` if `models` is empty or `test_df` is empty or has no `year` column; `accuracy_by_year_table` raises `ValueError` on a missing column or a duplicate (classifier, year) row.
+- **Import:** `evaluation` now imports `split_features_target` from `preprocessing` (as the approach above requires) and `YEAR_COLUMN` from `config`. This adds the edge `preprocessing` ← `evaluation`; there is still no cycle.
+
 ---
 
 ## Step 7: Sustainable ML Approach
